@@ -79,7 +79,7 @@ import com.best.deskclock.settings.PermissionsManagementActivity;
 import com.best.deskclock.settings.SettingsActivity;
 import com.best.deskclock.setup.FirstLaunch;
 import com.best.deskclock.stopwatch.StopwatchFragment;
-import com.best.deskclock.stopwatch.StopwatchService;
+import com.best.deskclock.stopwatch.StopwatchReceiver;
 import com.best.deskclock.timer.TimerService;
 import com.best.deskclock.uicomponents.CustomTooltip;
 import com.best.deskclock.uicomponents.FabContainer;
@@ -329,7 +329,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
 
         applyWindowInsets();
 
-        if (savedInstanceState == null) {
+        if (savedInstanceState == null && intent != null && Intent.ACTION_MAIN.equals(intent.getAction())) {
             getUiDataModel().applyDefaultTabPreference();
         }
 
@@ -344,7 +344,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
         // Asynchronously preload all fonts into ThemeUtils's memory cache.
         // This prevents UI freezing (jank) on the main thread at startup, and allows BaseActivity
         // and Fragments to instantly retrieve these fonts later without heavy disk I/O.
-        AppExecutors.getDiskIO().execute(() -> {
+        AppExecutors.getBackgroundPool().execute(() -> {
             mGeneralTypeface = ThemeUtils.loadFont(mFontPath);
             ThemeUtils.boldTypeface(mFontPath);
             ThemeUtils.loadFont(digitalClockFont);
@@ -1082,7 +1082,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
                         intent.setAction(null);
                     }
 
-                    case StopwatchService.ACTION_SHOW_STOPWATCH -> {
+                    case StopwatchReceiver.ACTION_SHOW_STOPWATCH -> {
                         Events.sendStopwatchEvent(R.string.action_show, label);
                         if (getUiDataModel().isTabVisible(UiDataModel.Tab.STOPWATCH)) {
                             getUiDataModel().setSelectedTab(UiDataModel.Tab.STOPWATCH);

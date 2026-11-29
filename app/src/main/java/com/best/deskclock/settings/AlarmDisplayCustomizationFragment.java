@@ -106,7 +106,7 @@ public class AlarmDisplayCustomizationFragment extends BaseSettingsScreenFragmen
             String safeTitle = FileUtils.toSafeFileName(FILE_ALARM_BACKGROUND);
             String oldImagePath = prefs.getString(KEY_ALARM_BACKGROUND_IMAGE, null);
 
-            AppExecutors.getDiskIO().execute(() -> {
+            AppExecutors.getBackgroundPool().execute(() -> {
                 // Delete the old image if it exists
                 FileUtils.clearFile(oldImagePath);
 
@@ -245,15 +245,7 @@ public class AlarmDisplayCustomizationFragment extends BaseSettingsScreenFragmen
                 SettingsDAO.getAlarmBackgroundImage(getPrefs()), KEY_ALARM_BACKGROUND_IMAGE, false, false,
                 this::onBackgroundImageDeleted);
 
-            case KEY_ALARM_PREVIEW -> {
-                Intent previewIntent = new Intent(requireContext(), AlarmDisplayPreviewActivity.class);
-                Calendar now = Calendar.getInstance();
-
-                previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_HOUR, now.get(Calendar.HOUR_OF_DAY));
-                previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_MINUTE, now.get(Calendar.MINUTE));
-
-                ThemeUtils.startActivityWithTransition(requireContext(), previewIntent, SettingsDAO.isFadeTransitionsEnabled(getPrefs()));
-            }
+            case KEY_ALARM_PREVIEW -> launchPreview();
         }
 
         return true;
@@ -295,6 +287,16 @@ public class AlarmDisplayCustomizationFragment extends BaseSettingsScreenFragmen
             }
             default -> super.isPreferenceVisible(pref, key);
         };
+    }
+
+    @Override
+    protected boolean shouldShowPreviewMenu() {
+        return true;
+    }
+
+    @Override
+    protected void onPreviewMenuClicked() {
+        launchPreview();
     }
 
     private void setupPreferences() {
@@ -346,15 +348,27 @@ public class AlarmDisplayCustomizationFragment extends BaseSettingsScreenFragmen
         mAlarmPreviewPref.setOnPreferenceClickListener(this);
     }
 
+    private void launchPreview() {
+        Intent previewIntent = new Intent(requireContext(), AlarmDisplayPreviewActivity.class);
+        Calendar now = Calendar.getInstance();
+
+        previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_HOUR, now.get(Calendar.HOUR_OF_DAY));
+        previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_MINUTE, now.get(Calendar.MINUTE));
+
+        ThemeUtils.startActivityWithTransition(requireContext(), previewIntent, SettingsDAO.isFadeTransitionsEnabled(getPrefs()));
+    }
+
     private void checkSpecificImagesState() {
-        if (SdkUtils.isBeforeAndroid12() || !TextUtils.isEmpty(SettingsDAO.getAlarmBackgroundImage(getPrefs()))) {
+        final SharedPreferences prefs = getPrefs();
+
+        if (SdkUtils.isBeforeAndroid12() || !TextUtils.isEmpty(SettingsDAO.getAlarmBackgroundImage(prefs))) {
             return;
         }
 
         final Context appContext = requireContext().getApplicationContext();
 
         AppExecutors.getDiskIO().execute(() -> {
-            final CustomizationState state = getAlarmCustomizationsState(appContext);
+            final CustomizationState state = getAlarmCustomizationsState(appContext, prefs);
             final boolean finalHasSpecificImages = state.hasSpecificImages;
 
             AppExecutors.getMainThread().post(() -> {
@@ -401,12 +415,12 @@ public class AlarmDisplayCustomizationFragment extends BaseSettingsScreenFragmen
      * Checks which specific customizations are applied to the alarms background images and the blur intensity.
      */
     @NonNull
-    private CustomizationState getAlarmCustomizationsState(@NonNull Context context) {
+    private CustomizationState getAlarmCustomizationsState(@NonNull Context context, @NonNull SharedPreferences prefs) {
         CustomizationState state = new CustomizationState();
 
         try {
             List<Alarm> currentAlarms = Alarm.getAlarms(context.getContentResolver(), null);
-            int globalBlur = SettingsDAO.getAlarmBlurIntensity(getPrefs());
+            int globalBlur = SettingsDAO.getAlarmBlurIntensity(prefs);
 
             for (Alarm alarm : currentAlarms) {
                 if (!state.hasSpecificImages

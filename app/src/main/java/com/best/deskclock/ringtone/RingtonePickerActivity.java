@@ -802,7 +802,7 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
         final Context appContext = getApplicationContext();
         final ContentResolver contentResolver = appContext.getContentResolver();
 
-        AppExecutors.getDiskIO().execute(() -> {
+        AppExecutors.getBackgroundPool().execute(() -> {
             String name = null;
 
             // Take the long-term permission to read (playback) the audio at the uri.
@@ -834,7 +834,7 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
             }
 
             if (name == null) {
-                name = getString(R.string.unknown_ringtone_title);
+                name = appContext.getString(R.string.unknown_ringtone_title);
             }
 
             final String title = name;
@@ -864,7 +864,7 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
     private void addCustomRingtonesFromFolderAsync(@NonNull Uri treeUri) {
         final Context appContext = getApplicationContext();
 
-        AppExecutors.getDiskIO().execute(() -> {
+        AppExecutors.getBackgroundPool().execute(() -> {
             // Convert the treeUri to a DocumentFile to browse the folder
             DocumentFile directory = DocumentFile.fromTreeUri(appContext, treeUri);
             if (directory == null || !directory.isDirectory()) {
@@ -979,6 +979,7 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
 
         AppExecutors.getDiskIO().execute(() -> {
             final Uri systemDefaultRingtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            AlarmUpdateHandler alarmUpdateHandler = null;
 
             // Update all alarms that use the custom ringtone to use the system default.
             final List<Alarm> alarms = Alarm.getAlarms(cr, null);
@@ -987,8 +988,10 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
                 if (removeUri.equals(alarm.alert)) {
                     alarm.alert = systemDefaultRingtoneUri;
                     // Start a second background task to persist the updated alarm.
-                    AlarmUpdateHandler alarmUpdateHandler = new AlarmUpdateHandler(
-                        appContext, getPrefs(), getGeneralTypeface(), null, null, mIsVibrationsEnabled);
+                    if (alarmUpdateHandler == null) {
+                        alarmUpdateHandler = new AlarmUpdateHandler(
+                            appContext, getPrefs(), getGeneralTypeface(), null, null, mIsVibrationsEnabled);
+                    }
 
                     alarmUpdateHandler.asyncUpdateAlarm(alarm, false, true);
                 }
@@ -1109,14 +1112,19 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
             }
 
             final Uri systemDefaultRingtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            AlarmUpdateHandler alarmUpdateHandler = null;
 
             // Update all alarms that use one of these ringtones
             final List<Alarm> alarms = Alarm.getAlarms(cr, null);
+
             for (Alarm alarm : alarms) {
                 if (customUris.contains(alarm.alert)) {
                     alarm.alert = systemDefaultRingtoneUri;
-                    AlarmUpdateHandler alarmUpdateHandler = new AlarmUpdateHandler(
-                        appContext, getPrefs(), getGeneralTypeface(), null, null, mIsVibrationsEnabled);
+
+                    if (alarmUpdateHandler == null) {
+                        alarmUpdateHandler = new AlarmUpdateHandler(
+                            appContext, getPrefs(), getGeneralTypeface(), null, null, mIsVibrationsEnabled);
+                    }
 
                     alarmUpdateHandler.asyncUpdateAlarm(alarm, false, true);
                 }

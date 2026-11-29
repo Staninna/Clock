@@ -138,7 +138,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                 final int style = getAccentStyle();
                 final Typeface font = getGeneralTypeface();
 
-                AppExecutors.getDiskIO().execute(() -> {
+                AppExecutors.getBackgroundPool().execute(() -> {
                     try {
                         backupPreferences(appContext, uri);
 
