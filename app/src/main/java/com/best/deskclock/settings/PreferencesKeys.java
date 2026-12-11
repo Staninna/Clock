@@ -135,6 +135,7 @@ public class PreferencesKeys {
     public static final String KEY_DELETE_ALARMS_WITH_CATEGORY = "key_delete_alarms_with_category";
     public static final String KEY_DISPLAY_CATEGORY_NAVIGATION_BUTTONS = "key_display_category_navigation_buttons";
     public static final String KEY_ALARM_FEATURES_TO_DISPLAY = "key_alarm_features_to_display";
+    public static final String KEY_STATUS_ICONS_TO_DISPLAY = "key_status_icons_to_display";
     public static final String KEY_ENABLE_ALARM_FAB_LONG_PRESS = "key_enable_alarm_fab_long_press";
     public static final String KEY_WEEK_START = "key_week_start";
     public static final String KEY_DISPLAY_DISMISS_BUTTON = "key_display_dismiss_button";
@@ -171,6 +172,7 @@ public class PreferencesKeys {
     public static final String KEY_DISPLAY_ALARM_SECOND_HAND = "key_display_alarm_second_hand";
     public static final String KEY_ALARM_CLOCK_SECOND_HAND = "key_alarm_clock_second_hand";
     public static final String KEY_SWIPE_ACTION = "key_swipe_action";
+    public static final String KEY_SLIDE_ZONE_HEIGHT = "key_slide_zone_height";
     public static final String KEY_DISPLAY_SNOOZE_SELECTOR = "key_display_snooze_selector";
     public static final String KEY_ALARM_BACKGROUND_COLOR = "key_alarm_background_color";
     public static final String KEY_ALARM_BACKGROUND_AMOLED_COLOR = "key_alarm_background_amoled_color";
@@ -230,6 +232,7 @@ public class PreferencesKeys {
     public static final String KEY_TURN_ON_BACK_FLASH_FOR_EXPIRED_TIMER = "key_turn_on_back_flash_for_expired_timer";
     public static final String KEY_ENABLE_TIMER_PROXIMITY_SENSOR = "key_enable_timer_proximity_sensor";
     public static final String KEY_TIMER_LIVE_UPDATE_NOTIFICATIONS = "key_timer_live_update_notifications";
+    public static final String KEY_TIMER_METRIC_NOTIFICATIONS = "key_timer_metric_notifications";
 
     // *********************************
     // ** TIMER DISPLAY CUSTOMIZATION **
@@ -269,6 +272,7 @@ public class PreferencesKeys {
     public static final String KEY_SW_VOLUME_DOWN_ACTION_AFTER_LONG_PRESS = "key_sw_volume_down_action_after_long_press";
     public static final String KEY_SW_MISCELLANEOUS_CATEGORY = "key_sw_miscellaneous_category";
     public static final String KEY_SW_LIVE_UPDATE_NOTIFICATIONS = "key_sw_live_update_notifications";
+    public static final String KEY_SW_METRIC_NOTIFICATIONS = "key_sw_metric_notifications";
 
     // *****************
     // ** SCREENSAVER **

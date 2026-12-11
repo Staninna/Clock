@@ -40,7 +40,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
@@ -72,7 +71,6 @@ import androidx.core.view.MenuProvider;
 import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.loader.app.LoaderManager;
@@ -110,6 +108,7 @@ import com.best.deskclock.uicomponents.toast.SnackbarManager;
 import com.best.deskclock.uicomponents.toast.ToastManager;
 import com.best.deskclock.uidata.UiConfig;
 import com.best.deskclock.utils.AlarmUtils;
+import com.best.deskclock.utils.AnimatorUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
@@ -126,10 +125,12 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A fragment that displays a list of alarm time and allows interaction with them.
@@ -164,6 +165,7 @@ public final class AlarmFragment extends DeskClockFragment
 
     private Weekdays.Order mWeekdayOrder;
     private String mSortingPref;
+    private Set<String> mStatusIconsToDisplay;
     private boolean mAreEnabledAlarmsFirst;
     private boolean mAreLockedAlarmsFirst;
     private boolean mAreSortedByCategory;
@@ -189,8 +191,8 @@ public final class AlarmFragment extends DeskClockFragment
             switch (key) {
                 case KEY_ALARM_FONT, KEY_SORT_ALARM, KEY_DISPLAY_ENABLED_ALARMS_FIRST, KEY_DISPLAY_LOCKED_ALARMS_FIRST,
                      KEY_ENABLE_ALARM_SORTING_BY_CATEGORY, KEY_DISPLAY_ENABLED_ALARM_BADGE, KEY_DELETE_ALARMS_WITH_CATEGORY,
-                     KEY_SWITCH_TO_NEW_CATEGORY, KEY_DISPLAY_CATEGORY_NAVIGATION_BUTTONS, KEY_ENABLE_ALARM_FAB_LONG_PRESS,
-                     KEY_DISPLAY_TIME_REMAINING_UNTIL_NEXT_ALARM, KEY_DISPLAY_LOW_ALARM_VOLUME_WARNING -> {
+                     KEY_SWITCH_TO_NEW_CATEGORY, KEY_DISPLAY_CATEGORY_NAVIGATION_BUTTONS, KEY_STATUS_ICONS_TO_DISPLAY,
+                     KEY_ENABLE_ALARM_FAB_LONG_PRESS, KEY_DISPLAY_TIME_REMAINING_UNTIL_NEXT_ALARM, KEY_DISPLAY_LOW_ALARM_VOLUME_WARNING -> {
 
                     mAreSettingsChanged = true;
 
@@ -212,7 +214,7 @@ public final class AlarmFragment extends DeskClockFragment
             }
 
             if (mNextAlarmTimeInMillis > 0) {
-                long currentTime = System.currentTimeMillis();
+                long currentTime = Utils.currentTimeMillis();
                 long delta = mNextAlarmTimeInMillis - currentTime;
 
                 if (delta > 0) {
@@ -234,7 +236,7 @@ public final class AlarmFragment extends DeskClockFragment
     private Alarm mPendingAlarmToEdit = null;
     private long mScrollToAlarmId = Alarm.INVALID_ID;
     private long mCurrentUpdateToken;
-    private String mLastSortOrder = null;
+    private String mLastSortOrder;
     private long mCurrentCategoryId;
 
     // Controllers
@@ -250,7 +252,7 @@ public final class AlarmFragment extends DeskClockFragment
         public void onReceive(@NonNull Context context, @NonNull Intent intent) {
             if (RingtoneUtils.VOLUME_CHANGED_ACTION.equals(intent.getAction())) {
                 mVolumeHandler.removeCallbacks(mVolumeRunnable);
-                mVolumeHandler.postDelayed(mVolumeRunnable, 200);
+                mVolumeHandler.postDelayed(mVolumeRunnable, RingtoneUtils.VOLUME_UPDATE_DELAY_MS);
             }
         }
     };
@@ -272,15 +274,15 @@ public final class AlarmFragment extends DeskClockFragment
                         mBinding.alarmRecyclerView.animate().cancel();
                         mBinding.alarmRecyclerView.animate()
                             .alpha(0f)
-                            .setDuration(300)
+                            .setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION)
                             .withEndAction(() -> {
                                 if (isAdded()) {
-                                    LoaderManager.getInstance(AlarmFragment.this).restartLoader(0, null, AlarmFragment.this);
+                                    mCursorLoader = LoaderManager.getInstance(AlarmFragment.this).restartLoader(0, null, AlarmFragment.this);
                                 }
                             })
                             .start();
                     } else {
-                        LoaderManager.getInstance(AlarmFragment.this).restartLoader(0, null, AlarmFragment.this);
+                        mCursorLoader = LoaderManager.getInstance(AlarmFragment.this).restartLoader(0, null, AlarmFragment.this);
                     }
                 }
             }
@@ -437,7 +439,7 @@ public final class AlarmFragment extends DeskClockFragment
         );
 
         mItemAdapter = new AlarmAdapter(requireContext(), getFontsConfig(), dateConfig, getScreenConfig(), getCardStyleConfig(),
-            getHapticsConfig(), mWeekdayOrder, mIs24HourFormat, new AlarmAdapter.AlarmStateProvider() {
+            getHapticsConfig(), mWeekdayOrder, mStatusIconsToDisplay, mIs24HourFormat, new AlarmAdapter.AlarmStateProvider() {
                 @Override
                 public boolean isRepeatDayStyleEnabled(long alarmId) {
                     return SettingsDAO.isRepeatDayStyleEnabled(getPrefs(), alarmId);
@@ -497,6 +499,8 @@ public final class AlarmFragment extends DeskClockFragment
             itemTouchHelper.attachToRecyclerView(mBinding.alarmRecyclerView);
         }
 
+        mLastSortOrder = mSortingPref + "_enabledFirst=" + mAreEnabledAlarmsFirst + "_lockedFirst=" + mAreLockedAlarmsFirst;
+
         mCursorLoader = LoaderManager.getInstance(this).initLoader(0, null, this);
 
         setupAlarmCategoryTabs();
@@ -553,12 +557,12 @@ public final class AlarmFragment extends DeskClockFragment
                         Alarm targetAlarm = Alarm.getAlarm(cr, alarmId);
 
                         AppExecutors.getMainThread().post(() -> {
-                            if (targetAlarm != null && isAdded()) {
+                            if (mBinding != null && targetAlarm != null && isAdded()) {
 
                                 setSmoothScrollStableId(alarmId);
 
                                 if (mAreSortedByCategory && isCategoryMissing(mCurrentCategoryId, targetAlarm.categoryIds)) {
-                                    selectAlarmTab(targetAlarm.categoryIds[0]);
+                                    selectAlarmTab(targetAlarm.categoryIds[0], false);
                                 } else if (mCursorLoader != null && mCursorLoader.isStarted()) {
                                     // We need to force a reload here to make sure we have the latest view
                                     // of the data to scroll to.
@@ -618,7 +622,7 @@ public final class AlarmFragment extends DeskClockFragment
 
                 if (!currentSortOrder.equals(mLastSortOrder)) {
                     mLastSortOrder = currentSortOrder;
-                    LoaderManager.getInstance(this).restartLoader(0, null, this);
+                    mCursorLoader = LoaderManager.getInstance(this).restartLoader(0, null, this);
                 }
             });
         }
@@ -784,7 +788,7 @@ public final class AlarmFragment extends DeskClockFragment
         }
 
         // Apply the final list to the adapter
-        setAdapterItems(itemHolders, SystemClock.elapsedRealtime());
+        setAdapterItems(itemHolders, Utils.elapsedRealtime());
     }
 
     @Override
@@ -1057,7 +1061,7 @@ public final class AlarmFragment extends DeskClockFragment
                     if (noAlarms && mBinding.alarmRecyclerView.getAlpha() == 0f) {
                         Fade emptyFadeIn = new Fade(Fade.IN);
                         emptyFadeIn.addTarget(mBinding.alarmEmptyView);
-                        emptyFadeIn.setDuration(200);
+                        emptyFadeIn.setDuration(AnimatorUtils.SHORT_ANIMATION_DURATION);
                         combinedTransition.addTransition(emptyFadeIn);
                     } else {
                         combinedTransition.addTransition(mEmptyViewController.getTransition());
@@ -1607,20 +1611,48 @@ public final class AlarmFragment extends DeskClockFragment
         }
     }
 
+    private void selectAlarmTab(long targetCategoryId) {
+        selectAlarmTab(targetCategoryId, true);
+    }
+
     /**
      * Visually forces the selection of a specific tab (useful when cancelling the click on the "+" icon)
      */
-    private void selectAlarmTab(long targetCategoryId) {
+    private void selectAlarmTab(long targetCategoryId, boolean animate) {
+        if (!animate) {
+            mCurrentCategoryId = targetCategoryId;
+            mShouldAnimateCategoryChange = false;
+            mBinding.alarmRecyclerView.animate().cancel();
+            mBinding.alarmRecyclerView.setAlpha(1f);
+        }
+
         for (int i = 0; i < mBinding.alarmCategoryTabs.getTabCount(); i++) {
             TabLayout.Tab tab = mBinding.alarmCategoryTabs.getTabAt(i);
 
             if (tab != null) {
                 Object tag = tab.getTag();
                 if (tag instanceof Long && (Long) tag == targetCategoryId) {
-                    tab.select();
+                    if (!tab.isSelected()) {
+                        tab.select();
+                    } else {
+                        updateTabTypeface(tab, true);
+                    }
+
+                    if (!animate) {
+                        final int selectedPos = i;
+                        mBinding.alarmCategoryTabs.post(() -> {
+                            if (mBinding != null) {
+                                mBinding.alarmCategoryTabs.setScrollPosition(selectedPos, 0f, true);
+                            }
+                        });
+                    }
                     break;
                 }
             }
+        }
+
+        if (!animate) {
+            mCursorLoader = LoaderManager.getInstance(this).restartLoader(0, null, this);
         }
     }
 
@@ -1707,6 +1739,9 @@ public final class AlarmFragment extends DeskClockFragment
      * @param items The completely loaded and sorted list of alarms provided by the CursorLoader.
      */
     private void fetchGlobalStateAndUpdateUI(@NonNull List<AlarmItemHolder> items, long updateToken) {
+        final boolean wasSortedByCategory = !mIsSearchMode && mAreSortedByCategory;
+        final long expectedCategoryId = mCurrentCategoryId;
+
         Context appContext = requireContext().getApplicationContext();
         Context localizedContext = Utils.getLocalizedContext(appContext, SettingsDAO.getLanguageCode(getPrefs()));
 
@@ -1752,6 +1787,10 @@ public final class AlarmFragment extends DeskClockFragment
 
             AppExecutors.getMainThread().post(() -> {
                 if (mBinding == null || !isAdded() || updateToken != mCurrentUpdateToken) {
+                    return;
+                }
+
+                if (wasSortedByCategory && expectedCategoryId != mCurrentCategoryId) {
                     return;
                 }
 
@@ -1802,8 +1841,8 @@ public final class AlarmFragment extends DeskClockFragment
                             mBinding.alarmRecyclerView.animate().cancel();
                             mBinding.alarmRecyclerView.animate()
                                 .alpha(1f)
-                                .setDuration(300)
-                                .setInterpolator(new FastOutSlowInInterpolator())
+                                .setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION)
+                                .setInterpolator(AnimatorUtils.INTERPOLATOR_FAST_OUT_SLOW_IN)
                                 .start();
                         });
                     } else {
@@ -2154,6 +2193,7 @@ public final class AlarmFragment extends DeskClockFragment
         mIs24HourFormat = getDataModel().is24HourFormat();
         mIsFabLongPressEnabled = SettingsDAO.isAlarmFabLongPressEnabled(getPrefs());
         mIsLowAlarmVolumeWarningEnabled = SettingsDAO.isLowAlarmVolumeWarningDisplayed(getPrefs());
+        mStatusIconsToDisplay = new HashSet<>(SettingsDAO.getStatusIconsToDisplay(getPrefs()));
     }
 
     private void applySettingsChanges() {
@@ -2164,13 +2204,13 @@ public final class AlarmFragment extends DeskClockFragment
         refreshSettings();
 
         if (mItemAdapter != null) {
-            mItemAdapter.updateConfiguration(getFontsConfig(), mIs24HourFormat, mWeekdayOrder);
+            mItemAdapter.updateConfiguration(getFontsConfig(), mIs24HourFormat, mWeekdayOrder, mStatusIconsToDisplay);
         }
 
         if (wasSortedByCategory != mAreSortedByCategory) {
             setupAlarmCategoryTabs();
 
-            LoaderManager.getInstance(this).restartLoader(0, null, this);
+            mCursorLoader = LoaderManager.getInstance(this).restartLoader(0, null, this);
         } else {
             if (mItemAdapter != null) {
                 fetchGlobalStateAndUpdateUI(new ArrayList<>(mItemAdapter.getAllItems()), mCurrentUpdateToken);

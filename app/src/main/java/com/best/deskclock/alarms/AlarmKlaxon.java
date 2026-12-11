@@ -10,6 +10,7 @@ import android.content.Context;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Vibrator;
+import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
 
@@ -134,11 +135,7 @@ public final class AlarmKlaxon {
                 delayInMillis = 0;
                 LogUtils.v("AlarmKlaxon: Ringtone is silent, bypassing vibration delay");
             } else {
-                delayInMillis = config.vibrationDelay() * 1000L;
-                // Add a small safety margin in case the vibration pattern starts with 0 ms,
-                // to prevent any vibration if the alarm stops right at the delay limit.
-                final long SAFETY_MARGIN_MS = 300;
-                delayInMillis += SAFETY_MARGIN_MS;
+                delayInMillis = config.vibrationDelay() * 1000L + Utils.VIBRATION_DELAY_SAFETY_MARGIN_MS;
             }
 
             instance.mVibrationRunnable = () -> {
@@ -192,7 +189,7 @@ public final class AlarmKlaxon {
                               @NonNull AlarmInstance alarmInstance, @NonNull Uri ringtoneUri) {
 
         // Crescendo duration always in milliseconds
-        final int crescendoDuration = alarmInstance.mCrescendoDuration * 1000;
+        final int crescendoDuration = (int) (alarmInstance.mCrescendoDuration * DateUtils.SECOND_IN_MILLIS);
         if (DeviceUtils.isUserUnlocked(appContext) && config.isAdvancedAudio) {
             LogUtils.v("AlarmKlaxon.start() with ExoPlayer");
 

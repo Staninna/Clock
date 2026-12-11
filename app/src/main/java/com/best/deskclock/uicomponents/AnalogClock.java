@@ -16,6 +16,7 @@ import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.text.format.DateFormat;
+import android.text.format.DateUtils;
 import android.util.AttributeSet;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -28,6 +29,7 @@ import androidx.core.content.ContextCompat;
 import com.best.deskclock.R;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.Utils;
 import com.google.android.material.color.MaterialColors;
 
 import java.text.SimpleDateFormat;
@@ -80,7 +82,7 @@ public class AnalogClock extends FrameLayout {
             onTimeChanged();
 
             if (mEnableSeconds) {
-                final long now = System.currentTimeMillis();
+                final long now = Utils.currentTimeMillis();
                 final long delay = SECOND_IN_MILLIS - now % SECOND_IN_MILLIS;
                 postDelayed(this, delay);
             }
@@ -401,15 +403,15 @@ public class AnalogClock extends FrameLayout {
 
     private void onTimeChanged() {
         if (!mIsStaticTime) {
-            mTime.setTimeInMillis(System.currentTimeMillis());
+            mTime.setTimeInMillis(Utils.currentTimeMillis());
         }
 
         if (mIsStaticTime) {
             mTime.set(Calendar.HOUR_OF_DAY, mStaticHour);
             mTime.set(Calendar.MINUTE, mStaticMinute);
 
-            long elapsedMillisSinceStart = System.currentTimeMillis() - mStaticStartTimeMillis;
-            int elapsedSeconds = (int) ((elapsedMillisSinceStart / 1000) % 60);
+            long elapsedMillisSinceStart = Utils.currentTimeMillis() - mStaticStartTimeMillis;
+            int elapsedSeconds = (int) ((elapsedMillisSinceStart / DateUtils.SECOND_IN_MILLIS) % 60);
 
             mTime.set(Calendar.SECOND, elapsedSeconds);
         }
@@ -458,7 +460,7 @@ public class AnalogClock extends FrameLayout {
         mStaticHour = hour;
         mStaticMinute = minute;
 
-        mStaticStartTimeMillis = System.currentTimeMillis();
+        mStaticStartTimeMillis = Utils.currentTimeMillis();
 
         onTimeChanged();
     }

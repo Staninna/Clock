@@ -271,17 +271,17 @@ public class AlarmUtils {
                                        boolean isScreensaverDateItalic, boolean isScreensaverAlarmItalic) {
 
         final Context context = clock.getContext();
+        final View alarmInfoGroup = clock.findViewById(R.id.alarm_info_group);
         final TextView nextAlarmIconView = clock.findViewById(R.id.nextAlarmIcon);
         final TextView nextAlarmView = clock.findViewById(R.id.nextAlarm);
 
-        if (nextAlarmView == null) {
+        if (alarmInfoGroup == null || nextAlarmIconView == null || nextAlarmView == null) {
             return false;
         }
 
         AlarmInstance instance = AlarmInstance.getNextFiringAlarm(context);
         if (instance == null) {
-            nextAlarmIconView.setVisibility(View.GONE);
-            nextAlarmView.setVisibility(View.GONE);
+            alarmInfoGroup.setVisibility(View.GONE);
             return false;
         }
 
@@ -293,19 +293,20 @@ public class AlarmUtils {
             : getFormattedTime(context, alarmCalendar);
 
         if (TextUtils.isEmpty(alarmFormattedTime)) {
-            nextAlarmView.setVisibility(View.GONE);
-            nextAlarmIconView.setVisibility(View.GONE);
+            alarmInfoGroup.setVisibility(View.GONE);
             return false;
         } else {
             String description = context.getString(R.string.next_alarm_description, alarmFormattedTime);
-            nextAlarmView.setTextSize(TypedValue.COMPLEX_UNIT_SP, dateSize);
+            CharSequence nextAlarmText = "\u2009" + alarmFormattedTime + "\u2009";
+
             nextAlarmView.setAllCaps(isUppercase);
-            nextAlarmView.setText(alarmFormattedTime);
+            nextAlarmView.setText(nextAlarmText);
+            nextAlarmView.setTextSize(TypedValue.COMPLEX_UNIT_SP, dateSize);
             nextAlarmView.setContentDescription(description);
-            nextAlarmView.setVisibility(View.VISIBLE);
-            nextAlarmIconView.setTextSize(TypedValue.COMPLEX_UNIT_SP, (float) (dateSize * 1.2));
-            nextAlarmIconView.setVisibility(View.VISIBLE);
-            nextAlarmIconView.setContentDescription(description);
+
+            nextAlarmIconView.setTextSize(TypedValue.COMPLEX_UNIT_SP, dateSize * 1.4f);
+
+            alarmInfoGroup.setVisibility(View.VISIBLE);
             return true;
         }
     }
@@ -382,7 +383,7 @@ public class AlarmUtils {
             targetMidnight.set(Calendar.MILLISECOND, 0);
 
             long diffInMillis = targetMidnight.getTimeInMillis() - todayMidnight.getTimeInMillis();
-            long diffInDays = Math.round((double) diffInMillis / (24 * 60 * 60 * 1000));
+            long diffInDays = Math.round((double) diffInMillis / DateUtils.DAY_IN_MILLIS);
 
             if (diffInDays >= 6) {
                 final boolean isDifferentYear = now.get(Calendar.YEAR) != alarmTime.get(Calendar.YEAR);
@@ -445,8 +446,8 @@ public class AlarmUtils {
         }
 
         int absoluteOffset = Math.abs(alarmOffset);
-        long hour = absoluteOffset / (1000 * 60 * 60);
-        long minute = (absoluteOffset / (1000 * 60)) % 60;
+        long hour = absoluteOffset / DateUtils.HOUR_IN_MILLIS;
+        long minute = (absoluteOffset / DateUtils.MINUTE_IN_MILLIS) % 60;
         char sign = alarmOffset < 0 ? '-' : '+';
 
         Locale locale = Utils.getLocaleFromContext(context);
@@ -476,7 +477,7 @@ public class AlarmUtils {
         // The MaterialDatePicker returns the end date as 00:00:00.
         // To ensure that DateUtils includes this last day in the display, we artificially shift this date to
         // the very end of the day (11:59:59 p.m.).
-        long adjustedEndMillis = getEndOfDayMillis(endMillis);
+        long adjustedEndMillis = endMillis + TimeUnit.DAYS.toMillis(1) - 1;
 
         Locale locale = Utils.getLocaleFromContext(context);
         Formatter formatter = new Formatter(new StringBuilder(), locale);
@@ -486,20 +487,38 @@ public class AlarmUtils {
     }
 
     /**
-     * Shifts a timestamp to the very end of the day (11:59:59 PM).
+     * Converts the calendar's date (year, month, day) to midnight UTC in milliseconds.
+     *
+     * @param calendar The calendar whose local date fields will be converted.
+     * @return The UTC midnight timestamp in milliseconds.
      */
-    public static long getEndOfDayMillis(long timeMillis) {
-        return timeMillis + TimeUnit.DAYS.toMillis(1) - 1;
+    public static long toUtcMidnightMillis(@NonNull Calendar calendar) {
+        Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        utc.clear();
+        utc.set(
+            calendar.get(Calendar.YEAR),
+            calendar.get(Calendar.MONTH),
+            calendar.get(Calendar.DAY_OF_MONTH)
+        );
+
+        return utc.getTimeInMillis();
     }
 
     /**
-     * Checks whether the end date of a pause has completely passed.
+     * Checks whether an alarm pause period has expired based on the given time zone.
+     *
+     * @param endMillis The pause end date in milliseconds (midnight UTC).
+     * @param timeZone  The time zone used to determine the current date.
+     * @return {@code true} if the current date in the given time zone is past {@code endMillis};
+     *         {@code false} otherwise or if {@code endMillis} is not set.
      */
-    public static boolean isPauseExpired(long endMillis) {
+    public static boolean isPauseExpired(long endMillis, @NonNull TimeZone timeZone) {
         if (endMillis <= 0) {
             return false;
         }
-        return System.currentTimeMillis() > getEndOfDayMillis(endMillis);
+
+        Calendar now = Calendar.getInstance(timeZone);
+        return toUtcMidnightMillis(now) > endMillis;
     }
 
     /**
@@ -549,13 +568,13 @@ public class AlarmUtils {
         final long remainder = delta % DateUtils.MINUTE_IN_MILLIS;
         delta += remainder == 0 ? 0 : (DateUtils.MINUTE_IN_MILLIS - remainder);
 
-        long days = delta / (1000 * 60 * 60 * 24);
-        long remainingMillis = delta % (1000 * 60 * 60 * 24);
+        long days = delta / DateUtils.DAY_IN_MILLIS;
+        long remainingMillis = delta % DateUtils.DAY_IN_MILLIS;
 
-        long hours = remainingMillis / (1000 * 60 * 60);
-        remainingMillis %= (1000 * 60 * 60);
+        long hours = remainingMillis / DateUtils.HOUR_IN_MILLIS;
+        remainingMillis %= DateUtils.HOUR_IN_MILLIS;
 
-        long minutes = remainingMillis / (1000 * 60);
+        long minutes = remainingMillis / DateUtils.MINUTE_IN_MILLIS;
 
         String daySeq = FormattedTextUtils.getNumberFormattedQuantityString(context, R.plurals.days, (int) days);
         String hourSeq = FormattedTextUtils.getNumberFormattedQuantityString(context, R.plurals.hours, (int) hours);
@@ -607,13 +626,13 @@ public class AlarmUtils {
     }
 
     public static void popAlarmSetToast(@NonNull Context context, int accentStyle, @Nullable Typeface font, long alarmTime) {
-        final long alarmTimeDelta = alarmTime - System.currentTimeMillis();
+        final long alarmTimeDelta = alarmTime - Utils.currentTimeMillis();
         final String text = formatElapsedTimeUntilAlarm(context, alarmTimeDelta);
         CustomToast.showLongWithManager(context, accentStyle, font, text);
     }
 
     public static void popAlarmSetSnackbar(@NonNull View snackbarAnchor, @NonNull Typeface font,  long alarmTime) {
-        final long alarmTimeDelta = alarmTime - System.currentTimeMillis();
+        final long alarmTimeDelta = alarmTime - Utils.currentTimeMillis();
         final String text = formatElapsedTimeUntilAlarm(snackbarAnchor.getContext(), alarmTimeDelta);
         SnackbarManager.show(Snackbar.make(snackbarAnchor, text, Snackbar.LENGTH_SHORT), font);
         ViewCompat.setStateDescription(snackbarAnchor, text);

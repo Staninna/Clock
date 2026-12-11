@@ -246,7 +246,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
 
             setupPreferences();
 
-            invalidatePreferencesVisibility();
+            onRefreshPreferencesState();
 
             requireActivity().getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
@@ -273,8 +273,6 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
             } else if (mShowBackupRestoreDialog && (mActiveDialog == null || !mActiveDialog.isShowing())) {
                 showBackupRestoreDialog();
             }
-
-            invalidatePreferencesVisibility();
         }
 
         @Override
@@ -317,6 +315,11 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                 case KEY_PERMISSION_MESSAGE -> PermissionUtils.areEssentialPermissionsNotGranted(requireContext());
                 default -> super.isPreferenceVisible(pref, key);
             };
+        }
+
+        @Override
+        protected void onRefreshPreferencesState() {
+            invalidatePreferencesVisibility();
         }
 
         private void setupPreferences() {

@@ -24,6 +24,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -56,6 +57,7 @@ import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
+import com.best.deskclock.utils.Utils;
 
 import java.io.File;
 
@@ -121,13 +123,14 @@ public class TimerDisplayPreviewActivity extends BaseActivity {
         initTimerBackground();
 
         // Creating a dummy timer
-        Timer fakeTimer = new Timer(
+        final long now = Utils.currentTimeMillis();
+        final Timer fakeTimer = new Timer(
             -1,
             Timer.State.EXPIRED,
             60_000L,
             60_000L,
-            System.currentTimeMillis(),
-            System.currentTimeMillis(),
+            now,
+            now,
             0L,
             "Timer preview",
             "60",
@@ -232,11 +235,18 @@ public class TimerDisplayPreviewActivity extends BaseActivity {
      * Display ringtone title if enabled in Timer settings.
      */
     private void displayRingtoneTitle() {
-        final boolean silent = RingtoneUtils.RINGTONE_SILENT.equals(getDataModel().getTimerRingtoneUri());
-        final Drawable iconRingtone = silent
+        final Uri ringtoneUri = getDataModel().getTimerRingtoneUri();
+        final String title = ringtoneUri.equals(getDataModel().getDefaultTimerRingtoneUri())
+            || RingtoneUtils.isRandomRingtone(ringtoneUri)
+            || RingtoneUtils.isRandomCustomRingtone(ringtoneUri)
+            ? getString(R.string.default_timer_ringtone_title)
+            : getDataModel().getRingtoneTitle(ringtoneUri);
+
+        final Drawable iconRingtone = RingtoneUtils.RINGTONE_SILENT.equals(getDataModel().getTimerRingtoneUri())
             ? AppCompatResources.getDrawable(this, R.drawable.ic_ringtone_silent)
             : AppCompatResources.getDrawable(this, R.drawable.ic_music_note);
         int iconRingtoneSize = (int) dpToPx(24, getDisplayMetrics());
+
         final int ringtoneTitleColor = SettingsDAO.getTimerRingtoneTitleColor(getPrefs());
         final int shadowOffset = SettingsDAO.getTimerShadowOffset(getPrefs());
         final float shadowRadius = shadowOffset * 0.5f;
@@ -279,7 +289,7 @@ public class TimerDisplayPreviewActivity extends BaseActivity {
             }
         }
 
-        mBinding.ringtoneTitle.setText(getDataModel().getTimerRingtoneTitle());
+        mBinding.ringtoneTitle.setText(title);
         mBinding.ringtoneTitle.setTypeface(getGeneralBoldTypeface());
         mBinding.ringtoneTitle.setTextColor(ringtoneTitleColor);
         // Allow text scrolling (all other attributes are indicated in the "expired_timers_activity.xml" file)

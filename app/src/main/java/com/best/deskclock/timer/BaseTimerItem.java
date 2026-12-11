@@ -8,7 +8,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.util.AttributeSet;
@@ -27,6 +26,7 @@ import com.best.deskclock.utils.AnimatorUtils;
 import com.best.deskclock.utils.FormattedTextUtils;
 import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
+import com.best.deskclock.utils.Utils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.BaseProgressIndicator;
@@ -166,7 +166,7 @@ public abstract class BaseTimerItem extends ConstraintLayout {
      * Dynamically updates the {@link Timer} display based on its current state.
      */
     public void updateTimeDisplay(@NonNull Timer timer, boolean animateProgress) {
-        final boolean blinkOff = SystemClock.elapsedRealtime() % 1000 < 500;
+        final boolean blinkOff = AnimatorUtils.isBlinkOff(Utils.elapsedRealtime());
 
         mTimerTextController.setTimeString(timer.getRemainingTime());
 
@@ -176,22 +176,28 @@ public abstract class BaseTimerItem extends ConstraintLayout {
                 ? (blinkOff ? 0f : 1f)
                 : 1f;
 
-            // Apply circle blinking
-            if (getProgressIndicator().getAlpha() != targetAlpha) {
-                getProgressIndicator().animate()
-                    .alpha(targetAlpha)
-                    .setDuration(AnimatorUtils.MEDIUM_ANIMATION_DURATION)
-                    .start();
+            if (animateProgress) {
+                // Apply circle blinking
+                if (getProgressIndicator().getAlpha() != targetAlpha) {
+                    getProgressIndicator().animate()
+                        .alpha(targetAlpha)
+                        .setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION)
+                        .start();
+                }
+            } else {
+                getProgressIndicator().animate().cancel();
+                getProgressIndicator().setAlpha(1f);
             }
 
             // Update circle only if visible
-            if (!isBlinking || !blinkOff) {
+            if (!animateProgress || !isBlinking || !blinkOff) {
+                final int maxProgress = getProgressIndicator().getMax();
                 long totalLength = timer.getTotalLength();
 
                 if (totalLength > 0) {
-                    int progress = (int) ((timer.getRemainingTime() * 1000) / totalLength);
+                    int progress = (int) ((timer.getRemainingTime() * maxProgress) / totalLength);
 
-                    progress = Math.max(0, Math.min(1000, progress));
+                    progress = Math.max(0, Math.min(maxProgress, progress));
 
                     if (getProgressIndicator().getProgress() != progress) {
                         if (SdkUtils.isAtLeastAndroid7()) {

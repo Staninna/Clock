@@ -225,7 +225,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             appContext.getContentResolver().takePersistableUriPermission(sourceUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
             String safeTitle = FileUtils.toSafeFileName(
-                FILE_SPECIFIC_ALARM_BACKGROUND + "_" + mAlarm.id + "_" + System.currentTimeMillis()
+                FILE_SPECIFIC_ALARM_BACKGROUND + "_" + mAlarm.id + "_" + Utils.currentTimeMillis()
             );
             String oldImagePath = mAlarm.backgroundImage;
 
@@ -363,6 +363,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             dismiss();
             return dialog;
         }
+
+        alarmFromArguments.clearPauseIfExpired();
 
         mOriginalAlarm = new Alarm(alarmFromArguments);
         mAlarm = new Alarm(alarmFromArguments);
@@ -721,8 +723,6 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.pauseAlarmLayout.setEnabled(isRepeating);
         mBinding.pauseAlarm.setEnabled(isRepeating);
 
-        mAlarm.clearPauseIfExpired();
-
         if (isRepeating && mAlarm.isPauseSet()) {
             String dateRangeStr = AlarmUtils.formatPauseDateRange(requireContext(), mAlarm.pauseStartDate, mAlarm.pauseEndDate);
 
@@ -777,7 +777,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         if (TextUtils.isEmpty(mAlarm.timeZone)) {
             mBinding.timezoneValue.setText(getString(R.string.label_default));
         } else {
-            long currentTime = System.currentTimeMillis();
+            long currentTime = Utils.currentTimeMillis();
             boolean isFlagEnabled = SettingsDAO.isCityFlagEnabled(mPrefs);
 
             TimeZones timeZones = SettingsDAO.getTimeZones(requireContext(), currentTime, isFlagEnabled);
@@ -1922,7 +1922,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
                     if (sourceFile.exists()) {
                         String safeTitle = FileUtils.toSafeFileName(
-                            FILE_SPECIFIC_ALARM_BACKGROUND + "_dup_" + System.currentTimeMillis()
+                            FILE_SPECIFIC_ALARM_BACKGROUND + "_dup_" + Utils.currentTimeMillis()
                         );
                         Uri copiedUri = FileUtils.copyFileToDeviceProtectedStorage(appContext, Uri.fromFile(sourceFile), safeTitle);
 
@@ -1995,6 +1995,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         boolean timeChanged = mAlarm.hasTimeChanged(mOriginalAlarm);
         boolean minorFieldsChanged = mAlarm.hasMinorFieldsChanged(mOriginalAlarm);
+        boolean pauseChanged = mAlarm.pauseStartDate != mOriginalAlarm.pauseStartDate || mAlarm.pauseEndDate != mOriginalAlarm.pauseEndDate;
         boolean isNewAlarmCreated = mIsNewAlarm && mAlarm.enabled;
 
         if (!timeChanged && !minorFieldsChanged) {
@@ -2011,6 +2012,14 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         if (timeChanged) {
             mAlarm.enabled = true;
             mAlarm.fixDateIfPast();
+        }
+
+        if (pauseChanged && mAlarm.syncByLabel) {
+            mAlarmUpdateHandler.asyncSyncPauseForAlarmsWithSameLabel(mAlarm);
+
+            if (popToast && mAlarm.label != null && !mAlarm.label.trim().isEmpty()) {
+                mAlarmUpdateHandler.useSyncToastForLabel(mAlarm.label);
+            }
         }
 
         AlarmVisualCache.invalidate(mAlarm.id);

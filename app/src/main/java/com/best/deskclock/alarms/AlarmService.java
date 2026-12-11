@@ -10,6 +10,7 @@ import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreference
 import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_MATH_HARDNESS_LEVEL;
 import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_VIBRATION_PATTERN;
 import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_VOLUME;
+import static com.best.deskclock.settings.PreferencesKeys.KEY_ADVANCED_AUDIO_PLAYBACK;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE;
 
 import android.annotation.SuppressLint;
@@ -54,6 +55,7 @@ import com.best.deskclock.utils.Utils;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.Queue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * This service is in charge of starting/stopping the alarm. It will bring up and manage the
@@ -206,7 +208,7 @@ public class AlarmService extends Service {
 
     private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener =
         (sharedPreferences, key) -> {
-            if (KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE.equals(key)) {
+            if (KEY_ADVANCED_AUDIO_PLAYBACK.equals(key) || KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE.equals(key)) {
                 boolean enabled = SettingsDAO.isAutoRoutingToExternalAudioDevice(sharedPreferences);
                 AlarmKlaxon.setAutoRoutingEnabled(enabled);
             }
@@ -455,47 +457,6 @@ public class AlarmService extends Service {
         mIsRegistered = true;
 
         mVibrator = getApplicationContext().getSystemService(Vibrator.class);
-        mCameraManager = getApplicationContext().getSystemService(CameraManager.class);
-        mHandler = new Handler(Looper.getMainLooper());
-
-        mCameraId = DeviceUtils.getBackCameraId(mCameraManager);
-
-        mTorchCallback = new CameraManager.TorchCallback() {
-            @Override
-            public void onTorchModeChanged(@NonNull String cameraId, boolean enabled) {
-                super.onTorchModeChanged(cameraId, enabled);
-                if (mCameraId != null && mCameraId.equals(cameraId)) {
-                    // Update the initial state if it is not the alarm that is causing the flash to blink.
-                    if (!mIsFlashActive) {
-                        mIsUserFlashlightOn = enabled;
-                    }
-
-                    if (!mIsTorchStateKnown) {
-                        mIsTorchStateKnown = true;
-
-                        if (mCurrentAlarm != null && mCurrentAlarm.mFlash && !mIsUserFlashlightOn) {
-                            startFlash();
-                        }
-                    }
-                }
-            }
-        };
-
-        if (mCameraManager != null) {
-            mCameraManager.registerTorchCallback(mTorchCallback, mHandler);
-        }
-
-        mFlashRunnable = new Runnable() {
-            @Override
-            public void run() {
-                // Toggle flash state
-                mFlashState = !mFlashState;
-                DeviceUtils.toggleFlash(mCameraManager, mCameraId, mFlashState);
-
-                // Repeat action after 500ms
-                mHandler.postDelayed(this, 500);
-            }
-        };
     }
 
     @Override
@@ -507,18 +468,14 @@ public class AlarmService extends Service {
         }
 
         final Uri dataUri = intent.getData();
-
-        if (dataUri == null) {
-            LogUtils.e("AlarmService started without data URI");
-            stopSelf();
-            return Service.START_NOT_STICKY;
-        }
-
         final String action = intent.getAction();
 
-        if (action == null) {
-            LogUtils.e("AlarmService started without action");
-            stopSelf();
+        if (dataUri == null || action == null) {
+            LogUtils.e("AlarmService started with missing data URI or action");
+            if (mCurrentAlarm == null) {
+                AlarmAlertWakeLock.releaseCpuLock();
+                stopSelf();
+            }
             return Service.START_NOT_STICKY;
         }
 
@@ -622,7 +579,6 @@ public class AlarmService extends Service {
     @Override
     public void onDestroy() {
         LogUtils.v("AlarmService.onDestroy() called");
-        super.onDestroy();
 
         sIsRunning = false;
 
@@ -633,7 +589,7 @@ public class AlarmService extends Service {
         mPendingAlarmIds.clear();
 
         if (mCurrentAlarm != null) {
-            cleanupAndStop();
+            cleanupCurrentAlarm();
         } else {
             // A Spotify alarm started by a process that died must not keep playing.
             SpotifyAlarmPlayer.stop();
@@ -651,6 +607,10 @@ public class AlarmService extends Service {
             unregisterReceiver(mActionsReceiver);
             mIsRegistered = false;
         }
+
+        AlarmAlertWakeLock.releaseCpuLock();
+
+        super.onDestroy();
     }
 
     /**
@@ -707,12 +667,16 @@ public class AlarmService extends Service {
 
         AlarmKlaxon.start(klaxonConfig, mCurrentAlarm);
 
-        if (mCurrentAlarm.mFlash && mIsTorchStateKnown) {
-            if (mIsUserFlashlightOn) {
-                LogUtils.v("Flashlight is already on by user. Bypassing alarm flash.");
-                mIsFlashActive = false;
-            } else {
-                startFlash();
+        if (mCurrentAlarm.mFlash) {
+            setupFlashIfNeeded();
+
+            if (mIsTorchStateKnown) {
+                if (mIsUserFlashlightOn) {
+                    LogUtils.v("Flashlight is already on by user. Bypassing alarm flash.");
+                    mIsFlashActive = false;
+                } else {
+                    startFlash();
+                }
             }
         } else {
             mIsFlashActive = false;
@@ -725,6 +689,68 @@ public class AlarmService extends Service {
         sendBroadcast(intent);
 
         attachListeners();
+    }
+
+    private void setupFlashIfNeeded() {
+        if (!DeviceUtils.hasBackFlash(this)) {
+            return;
+        }
+
+        if (mTorchCallback != null) {
+            return;
+        }
+
+        if (mCameraManager == null) {
+            mCameraManager = getApplicationContext().getSystemService(CameraManager.class);
+        }
+
+        if (mCameraManager == null) {
+            return;
+        }
+
+        mCameraId = DeviceUtils.getBackCameraId(mCameraManager);
+        if (mCameraId == null) {
+            return;
+        }
+
+        if (mHandler == null) {
+            mHandler = new Handler(Looper.getMainLooper());
+        }
+
+        mFlashRunnable = new Runnable() {
+            @Override
+            public void run() {
+                // Toggle flash state
+                mFlashState = !mFlashState;
+                DeviceUtils.toggleFlash(mCameraManager, mCameraId, mFlashState);
+
+                // Repeat action after 500ms
+                mHandler.postDelayed(this, DeviceUtils.FLASH_TOGGLE_INTERVAL_MS);
+            }
+        };
+
+        mTorchCallback = new CameraManager.TorchCallback() {
+            @Override
+            public void onTorchModeChanged(@NonNull String cameraId, boolean enabled) {
+                super.onTorchModeChanged(cameraId, enabled);
+                if (mCameraId != null && mCameraId.equals(cameraId)) {
+                    // Update the initial state if it is not the alarm that is causing the flash to blink.
+                    if (!mIsFlashActive) {
+                        mIsUserFlashlightOn = enabled;
+                    }
+
+                    if (!mIsTorchStateKnown) {
+                        mIsTorchStateKnown = true;
+
+                        if (mCurrentAlarm != null && mCurrentAlarm.mFlash && !mIsUserFlashlightOn) {
+                            startFlash();
+                        }
+                    }
+                }
+            }
+        };
+
+        mCameraManager.registerTorchCallback(mTorchCallback, mHandler);
     }
 
     private void disableDNDIfNeeded(@NonNull Context context, @NonNull AlarmInstance instance) {
@@ -772,7 +798,7 @@ public class AlarmService extends Service {
             return;
         }
 
-        cleanupAndStop();
+        cleanupCurrentAlarm();
 
         boolean alarmStarted = false;
 
@@ -795,11 +821,13 @@ public class AlarmService extends Service {
         }
 
         if (!alarmStarted) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+            AlarmAlertWakeLock.releaseCpuLock();
             stopSelf();
         }
     }
 
-    private void cleanupAndStop() {
+    private void cleanupCurrentAlarm() {
         cancelCoverScreenLaunch();
 
         stopFlash();
@@ -819,11 +847,8 @@ public class AlarmService extends Service {
             .putExtra(EXTRA_ALARM_LABEL, mCurrentAlarm.mLabel);
         sendBroadcast(publicDoneIntent);
 
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-
         mCurrentAlarm = null;
         detachListeners();
-        AlarmAlertWakeLock.releaseCpuLock();
     }
 
     private void cancelCoverScreenLaunch() {
@@ -834,10 +859,14 @@ public class AlarmService extends Service {
     }
 
     private void stopFlash() {
-        mHandler.removeCallbacks(mFlashRunnable);
+        if (mHandler != null && mFlashRunnable != null) {
+            mHandler.removeCallbacks(mFlashRunnable);
+        }
+
         if (mIsFlashActive && DeviceUtils.hasBackFlash(this)) {
             DeviceUtils.toggleFlash(mCameraManager, mCameraId, false);
         }
+
         mIsFlashActive = false;
         mFlashState = false;
     }
@@ -919,7 +948,7 @@ public class AlarmService extends Service {
             mShakeListener.reset();
             mSensorManager.registerListener(mShakeListener,
                 mSensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER),
-                SensorManager.SENSOR_DELAY_GAME, 50 * 1000); // Batch every 50 milliseconds
+                SensorManager.SENSOR_DELAY_GAME, (int) TimeUnit.MILLISECONDS.toMicros(50)); // Batch every 50 milliseconds
         }
     }
 

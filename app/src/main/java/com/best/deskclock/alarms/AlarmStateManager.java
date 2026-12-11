@@ -412,10 +412,11 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // If the alarm ringtone is set to "Random", assign a random ringtone uri to the alarm.
         Alarm alarm = Alarm.getAlarm(context.getContentResolver(), instance.mAlarmId);
-        if (alarm != null) {
-            if (RingtoneUtils.isRandomRingtone(alarm.alert)) {
+        Uri alertUri = alarm != null ? alarm.alert : instance.mRingtone;
+        if (alertUri != null) {
+            if (RingtoneUtils.isRandomRingtone(alertUri)) {
                 instance.mRingtone = RingtoneUtils.getRandomRingtoneUri();
-            } else if (RingtoneUtils.isRandomCustomRingtone(alarm.alert)) {
+            } else if (RingtoneUtils.isRandomCustomRingtone(alertUri)) {
                 instance.mRingtone = RingtoneUtils.getRandomCustomRingtoneUri();
             }
         }
@@ -450,9 +451,16 @@ public final class AlarmStateManager extends BroadcastReceiver {
         // Instance not valid anymore, so find next alarm that will fire and notify system
         updateNextAlarm(context);
 
+        AlarmAlertWakeLock.acquireCpuWakeLock(context);
+
         Intent serviceIntent = AlarmInstance.createIntent(context, AlarmService.class, instance.mId);
         serviceIntent.setAction(AlarmService.START_ALARM_ACTION);
-        ContextCompat.startForegroundService(context, serviceIntent);
+        try {
+            ContextCompat.startForegroundService(context, serviceIntent);
+        } catch (RuntimeException e) {
+            LogUtils.e("Failed to start AlarmService for instance " + instance.mId, e);
+            AlarmAlertWakeLock.releaseCpuLock();
+        }
     }
 
     /**

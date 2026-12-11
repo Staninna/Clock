@@ -87,6 +87,10 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
     private AudioDeviceCallback mAudioDeviceCallback;
 
     private boolean mHasExternalAudioDeviceConnected;
+    private boolean mHasVibrator;
+    private boolean mHasBackFlash;
+    private boolean mHasAccelerometer;
+    private boolean mHasProximitySensor;
     private boolean mIsAlarmTabHidden;
 
     Preference mTimerDisplayCustomizationPref;
@@ -110,6 +114,7 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
     SwitchPreferenceCompat mTurnOnBackFlashForExpiredTimerPref;
     SwitchPreferenceCompat mTimerProximitySensorPref;
     SwitchPreferenceCompat mLiveUpdateNotificationsPref;
+    SwitchPreferenceCompat mMetricNotificationsPref;
     SwitchPreferenceCompat mDisplayLowAlarmVolumeWarningPref;
 
     private final ActivityResultLauncher<Intent> fontPickerLauncher =
@@ -183,6 +188,14 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        final Context appContext = requireContext().getApplicationContext();
+        SensorManager sensorManager = appContext.getSystemService(SensorManager.class);
+
+        mHasVibrator = DeviceUtils.hasVibrator(appContext);
+        mHasBackFlash = DeviceUtils.hasBackFlash(appContext);
+        mHasAccelerometer = sensorManager != null && sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null;
+        mHasProximitySensor = sensorManager != null && sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null;
+
         addPreferencesFromResource(R.xml.settings_timer);
 
         mTimerDisplayCustomizationPref = findPreference(KEY_TIMER_DISPLAY_CUSTOMIZATION);
@@ -206,24 +219,27 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
         mTurnOnBackFlashForExpiredTimerPref = findPreference(KEY_TURN_ON_BACK_FLASH_FOR_EXPIRED_TIMER);
         mTimerProximitySensorPref = findPreference(KEY_ENABLE_TIMER_PROXIMITY_SENSOR);
         mLiveUpdateNotificationsPref = findPreference(KEY_TIMER_LIVE_UPDATE_NOTIFICATIONS);
+        mMetricNotificationsPref = findPreference(KEY_TIMER_METRIC_NOTIFICATIONS);
         mDisplayLowAlarmVolumeWarningPref = findPreference(KEY_DISPLAY_LOW_ALARM_VOLUME_WARNING);
 
         mIsAlarmTabHidden = !SettingsDAO.isAlarmTabVisible(getPrefs());
 
         if (mIsAlarmTabHidden) {
             mAudioManager = requireContext().getApplicationContext().getSystemService(AudioManager.class);
-            mHasExternalAudioDeviceConnected = RingtoneUtils.hasExternalAudioDeviceConnected(
-                requireContext(), SettingsDAO.isAutoRoutingToExternalAudioDevice(getPrefs()));
 
             mAudioDeviceCallback = new AudioDeviceCallback() {
                 @Override
                 public void onAudioDevicesAdded(@NonNull AudioDeviceInfo[] addedDevices) {
                     super.onAudioDevicesAdded(addedDevices);
+                    if (!isAdded()) {
+                        return;
+                    }
+
                     mAlarmVolumePref.stopRingtonePreview();
 
                     for (AudioDeviceInfo device : addedDevices) {
                         if (RingtoneUtils.isExternalAudioDevice(device)) {
-                            updateExternalAudioDeviceState(true);
+                            refreshExternalAudioDeviceState();
                         }
                     }
                 }
@@ -231,11 +247,15 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
                 @Override
                 public void onAudioDevicesRemoved(@NonNull AudioDeviceInfo[] removedDevices) {
                     super.onAudioDevicesRemoved(removedDevices);
+                    if (!isAdded()) {
+                        return;
+                    }
+
                     mExternalAudioDeviceVolumePref.stopRingtonePreviewForExternalAudioDevices();
 
                     for (AudioDeviceInfo device : removedDevices) {
                         if (RingtoneUtils.isExternalAudioDevice(device)) {
-                            updateExternalAudioDeviceState(false);
+                            refreshExternalAudioDeviceState();
                         }
                     }
                 }
@@ -252,9 +272,7 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
 
         setupFeaturesPreference(mFeaturesToDisplayPref);
 
-        updateExternalAudioDeviceState(mHasExternalAudioDeviceConnected);
-
-        invalidatePreferencesVisibility();
+        onRefreshPreferencesState();
     }
 
     @Override
@@ -296,25 +314,17 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
         }
 
         restoreCustomFileDialogIfNeeded(KEY_TIMER_DURATION_FONT, mTimerDurationFontPref, fontPickerLauncher, null);
-
-        updateRingtonePreferences();
-
-        if (mIsAlarmTabHidden) {
-            updateExternalAudioDeviceState(mHasExternalAudioDeviceConnected);
-        }
-
-        invalidatePreferencesVisibility();
     }
 
     @Override
     public void onStop() {
-        super.onStop();
-
         stopRingtonePreview();
 
         if (mIsAlarmTabHidden && mAudioManager != null && mAudioDeviceCallback != null) {
             mAudioManager.unregisterAudioDeviceCallback(mAudioDeviceCallback);
         }
+
+        super.onStop();
     }
 
     @Override
@@ -332,6 +342,14 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
                 stopRingtonePreview();
 
                 Utils.performHapticFeedback(getView(), isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+
+                if (getView() != null) {
+                    getView().post(() -> {
+                        if (isAdded()) {
+                            refreshExternalAudioDeviceState();
+                        }
+                    });
+                }
             }
 
             case KEY_TIMER_VIBRATE -> {
@@ -526,9 +544,24 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
                 updateFeaturesSummaries(newSelectedSecondaryFeatures);
             }
 
+            case KEY_TIMER_LIVE_UPDATE_NOTIFICATIONS -> {
+                Utils.performHapticFeedback(getView(), isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+
+                if ((boolean) newValue && mMetricNotificationsPref.isChecked()) {
+                    mMetricNotificationsPref.setChecked(false);
+                }
+            }
+
+            case KEY_TIMER_METRIC_NOTIFICATIONS -> {
+                Utils.performHapticFeedback(getView(), isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+
+                if ((boolean) newValue && mLiveUpdateNotificationsPref.isChecked()) {
+                    mLiveUpdateNotificationsPref.setChecked(false);
+                }
+            }
+
             case KEY_TIMER_SHAKE_ACTION, KEY_TIMER_VOLUME_BUTTONS_ACTION, KEY_TIMER_POWER_BUTTON_ACTION, KEY_TIMER_HEADPHONES_BUTTON_ACTION,
-                 KEY_TIMER_FLIP_ACTION, KEY_ENABLE_TIMER_PROXIMITY_SENSOR, KEY_TIMER_LIVE_UPDATE_NOTIFICATIONS,
-                 KEY_DISPLAY_LOW_ALARM_VOLUME_WARNING ->
+                 KEY_TIMER_FLIP_ACTION, KEY_ENABLE_TIMER_PROXIMITY_SENSOR, KEY_DISPLAY_LOW_ALARM_VOLUME_WARNING ->
                 Utils.performHapticFeedback(getView(), isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);
         }
 
@@ -591,49 +624,55 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
 
     @Override
     protected boolean isPreferenceVisible(@NonNull Preference pref, @NonNull String key) {
-        final boolean isAdvancedAudioPlayback = mAdvancedAudioPlaybackPref.isChecked();
-        final boolean isAutoRoutingToExternalAudioDevice = mAutoRoutingToExternalAudioDevicePref.isChecked();
-        final boolean hasAccelerometer = hasAccelerometer();
-
         return switch (key) {
             case KEY_ALARM_VOLUME_SETTING, KEY_TIMER_ADVANCED_AUDIO_PLAYBACK_CATEGORY -> mIsAlarmTabHidden;
 
-            case KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE -> isAdvancedAudioPlayback;
+            case KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE -> mAdvancedAudioPlaybackPref.isChecked();
 
             case KEY_SYSTEM_MEDIA_VOLUME, KEY_TIMER_HEADPHONES_BUTTON_ACTION ->
-                isAdvancedAudioPlayback && isAutoRoutingToExternalAudioDevice;
+                mAdvancedAudioPlaybackPref.isChecked() && mAutoRoutingToExternalAudioDevicePref.isChecked();
 
-            case KEY_EXTERNAL_AUDIO_DEVICE_VOLUME -> isAdvancedAudioPlayback
-                && isAutoRoutingToExternalAudioDevice
-                && mSystemMediaVolumePref.isChecked();
+            case KEY_EXTERNAL_AUDIO_DEVICE_VOLUME -> mAdvancedAudioPlaybackPref.isChecked()
+                && mAutoRoutingToExternalAudioDevicePref.isChecked()
+                && !mSystemMediaVolumePref.isChecked();
 
-            case KEY_TIMER_VIBRATION_CATEGORY -> DeviceUtils.hasVibrator(requireContext());
+            case KEY_TIMER_VIBRATION_CATEGORY -> mHasVibrator;
 
-            case KEY_TIMER_FLIP_ACTION, KEY_TIMER_SHAKE_ACTION -> hasAccelerometer;
+            case KEY_TIMER_FLIP_ACTION, KEY_TIMER_SHAKE_ACTION -> mHasAccelerometer;
 
-            case KEY_TIMER_SHAKE_INTENSITY -> hasAccelerometer && mTimerShakeActionPref != null && mTimerShakeActionPref.isChecked();
+            case KEY_TIMER_SHAKE_INTENSITY -> mHasAccelerometer && mTimerShakeActionPref.isChecked();
 
             case KEY_SORT_TIMER -> !mSingleTimerModePref.isChecked();
 
-            case KEY_TURN_ON_BACK_FLASH_FOR_EXPIRED_TIMER -> DeviceUtils.hasBackFlash(requireContext());
+            case KEY_TURN_ON_BACK_FLASH_FOR_EXPIRED_TIMER -> mHasBackFlash;
 
-            case KEY_ENABLE_TIMER_PROXIMITY_SENSOR -> {
-                SensorManager sensorManager = requireContext().getApplicationContext().getSystemService(SensorManager.class);
-                yield sensorManager != null && sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null;
-            }
+            case KEY_ENABLE_TIMER_PROXIMITY_SENSOR -> mHasProximitySensor;
 
             case KEY_TIMER_LIVE_UPDATE_NOTIFICATIONS -> SdkUtils.isAtLeastAndroid16();
+
+            case KEY_TIMER_METRIC_NOTIFICATIONS -> SdkUtils.isAtLeastAndroid17();
 
             default -> super.isPreferenceVisible(pref, key);
         };
     }
 
-    private void updateExternalAudioDeviceState(boolean isConnected) {
+    @Override
+    protected void onRefreshPreferencesState() {
+        updateRingtonePreferences();
+        refreshExternalAudioDeviceState();
+        invalidatePreferencesVisibility();
+    }
+
+    private void refreshExternalAudioDeviceState() {
         if (!mIsAlarmTabHidden) {
             return;
         }
 
-        if (isConnected) {
+        mHasExternalAudioDeviceConnected = RingtoneUtils.hasExternalAudioDeviceConnected(
+            requireContext(), SettingsDAO.isAutoRoutingToExternalAudioDevice(getPrefs())
+        );
+
+        if (mHasExternalAudioDeviceConnected) {
             mAlarmVolumePref.setEnabled(false);
             mAlarmVolumePref.setTitle(R.string.disconnect_external_audio_device_title);
             mExternalAudioDeviceVolumePref.setEnabled(true);
@@ -644,11 +683,6 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
             mExternalAudioDeviceVolumePref.setEnabled(false);
             mExternalAudioDeviceVolumePref.setTitle(R.string.connect_external_audio_device_title);
         }
-    }
-
-    private boolean hasAccelerometer() {
-        SensorManager sensorManager = requireContext().getApplicationContext().getSystemService(SensorManager.class);
-        return sensorManager != null && sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null;
     }
 
     private void setupPreferences() {
@@ -678,7 +712,7 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
 
         mTimerHeadphonesButtonActionPref.setOnPreferenceChangeListener(this);
 
-        if (hasAccelerometer()) {
+        if (mHasAccelerometer) {
             mTimerFlipActionPref.setOnPreferenceChangeListener(this);
             mTimerShakeActionPref.setOnPreferenceChangeListener(this);
         } else {
@@ -698,6 +732,8 @@ public class TimerSettingsFragment extends BaseSettingsScreenFragment
         mTimerProximitySensorPref.setOnPreferenceChangeListener(this);
 
         mLiveUpdateNotificationsPref.setOnPreferenceChangeListener(this);
+
+        mMetricNotificationsPref.setOnPreferenceChangeListener(this);
 
         mDisplayLowAlarmVolumeWarningPref.setOnPreferenceChangeListener(this);
 

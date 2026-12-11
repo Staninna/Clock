@@ -12,6 +12,7 @@ import static com.best.deskclock.data.Timer.State.EXPIRED;
 import static com.best.deskclock.data.Timer.State.RESET;
 import static com.best.deskclock.settings.PreferencesDefaultValues.TIMEOUT_END_OF_RINGTONE;
 import static com.best.deskclock.settings.PreferencesDefaultValues.TIMEOUT_NEVER;
+import static com.best.deskclock.settings.PreferencesKeys.KEY_ADVANCED_AUDIO_PLAYBACK;
 import static com.best.deskclock.settings.PreferencesKeys.KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE;
 
 import android.Manifest;
@@ -32,7 +33,6 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.os.SystemClock;
 import android.service.quicksettings.TileService;
 import android.util.ArraySet;
 
@@ -55,6 +55,7 @@ import com.best.deskclock.timer.TimerService;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -81,13 +82,14 @@ public final class TimerModel {
     private final Context mContext;
 
     private final SharedPreferences mPrefs;
+    private PowerManager.WakeLock mCpuWakeLock;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private Runnable mAutoSilenceRunnable;
 
     @SuppressWarnings("FieldCanBeLocal")
     private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener =
         (sharedPreferences, key) -> {
-            if (KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE.equals(key)) {
+            if (KEY_ADVANCED_AUDIO_PLAYBACK.equals(key) || KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE.equals(key)) {
                 boolean enabled = SettingsDAO.isAutoRoutingToExternalAudioDevice(sharedPreferences);
                 TimerKlaxon.setAutoRoutingEnabled(enabled);
             }
@@ -823,7 +825,7 @@ public final class TimerModel {
         // If the timer is the first to expire, start ringing.
         if (afterState == EXPIRED && mRingingIds.add(after.getId())) {
             if (mRingingIds.size() == 1) {
-                AlarmAlertWakeLock.acquireCpuWakeLock(mContext);
+                acquireTimerWakeLock();
             }
 
             RingtonePlayer.Config playerConfig = new RingtonePlayer.Config(
@@ -846,7 +848,7 @@ public final class TimerModel {
         if (beforeState == EXPIRED && mRingingIds.remove(before.getId()) && mRingingIds.isEmpty()) {
             TimerKlaxon.stop();
             TimerKlaxon.releaseResources();
-            AlarmAlertWakeLock.releaseCpuLock();
+            releaseTimerWakeLock();
 
             if (mAutoSilenceRunnable != null) {
                 mMainHandler.removeCallbacks(mAutoSilenceRunnable);
@@ -881,7 +883,7 @@ public final class TimerModel {
             TimerKlaxon.stop();
             TimerKlaxon.releaseResources();
             markExpiredTimersAsMissed();
-            AlarmAlertWakeLock.releaseCpuLock();
+            releaseTimerWakeLock();
         };
 
         mMainHandler.postDelayed(mAutoSilenceRunnable, duration);
@@ -902,6 +904,24 @@ public final class TimerModel {
         updateQuickSettingsTile();
     }
 
+    @SuppressLint("WakelockTimeout")
+    private void acquireTimerWakeLock() {
+        if (mCpuWakeLock == null) {
+            mCpuWakeLock = AlarmAlertWakeLock.createPartialWakeLock(mContext);
+            mCpuWakeLock.setReferenceCounted(false);
+        }
+
+        if (!mCpuWakeLock.isHeld()) {
+            mCpuWakeLock.acquire();
+        }
+    }
+
+    private void releaseTimerWakeLock() {
+        if (mCpuWakeLock != null && mCpuWakeLock.isHeld()) {
+            mCpuWakeLock.release();
+        }
+    }
+
     /**
      * Updates the notification controlling unexpired timers. This notification is only displayed
      * when the application is not open.
@@ -913,22 +933,27 @@ public final class TimerModel {
         }
 
         final boolean inForeground = mNotificationModel.isApplicationInForeground();
-
         final Timer primaryTimer = getPrimaryTimer(inForeground);
+        final String languageCode = SettingsDAO.getLanguageCode(mPrefs);
+        final boolean useMetric = SdkUtils.isAtLeastAndroid17() && SettingsDAO.areTimerMetricNotificationsEnabled(mPrefs);
+        final boolean useLiveUpdate = !useMetric
+            && SdkUtils.isAtLeastAndroid16()
+            && SettingsDAO.areTimerLiveUpdateNotificationsEnabled(mPrefs);
 
         for (Timer timer : getMutableTimers()) {
             int notificationId = mNotificationModel.getUnexpiredTimerNotificationId(timer.getId());
 
             // Notifications should be displayed if the app is not open and the timer is unexpired.
             if (!inForeground && (timer.isRunning() || timer.isPaused())) {
-                final String languageCode = SettingsDAO.getLanguageCode(mPrefs);
+                final boolean isPrimary = (primaryTimer != null && timer.getId() == primaryTimer.getId());
                 final Notification notification;
 
-                if (SdkUtils.isAtLeastAndroid16() && SettingsDAO.areTimerLiveUpdateNotificationsEnabled(mPrefs)) {
-                    boolean isPrimary = (primaryTimer != null && timer.getId() == primaryTimer.getId());
-
-                    notification = mNotificationBuilder.buildLiveUpdateNotification(
-                        mContext, mNotificationModel, timer, languageCode, isPrimary);
+                if (useMetric) {
+                    notification =
+                        mNotificationBuilder.buildMetricNotification(mContext, mNotificationModel, timer, languageCode, isPrimary);
+                } else if (useLiveUpdate) {
+                    notification =
+                        mNotificationBuilder.buildLiveUpdateNotification(mContext, mNotificationModel, timer, languageCode, isPrimary);
                 } else {
                     notification = mNotificationBuilder.build(mContext, mNotificationModel, timer, languageCode);
                 }
@@ -1073,13 +1098,14 @@ public final class TimerModel {
      * @param timer the timer for which to schedule progress bar updates
      */
     private void updateNotificationProgressBar(@NonNull Timer timer) {
-        if (!SdkUtils.isAtLeastAndroid16() || !SettingsDAO.areTimerLiveUpdateNotificationsEnabled(mPrefs)) {
+        if (!SdkUtils.isAtLeastAndroid16()) {
             return;
         }
 
         cancelNotificationProgressBar(timer);
 
-        if (!timer.isRunning()) {
+        boolean useMetric = SdkUtils.isAtLeastAndroid17() && SettingsDAO.areTimerMetricNotificationsEnabled(mPrefs);
+        if (useMetric || !SettingsDAO.areTimerLiveUpdateNotificationsEnabled(mPrefs) || !timer.isRunning()) {
             return;
         }
 
@@ -1096,7 +1122,7 @@ public final class TimerModel {
 
             if (targetElapsedTime > currentElapsedTime) {
                 long timeUntilTrigger = targetElapsedTime - currentElapsedTime;
-                long triggerTime = SystemClock.elapsedRealtime() + timeUntilTrigger;
+                long triggerTime = Utils.elapsedRealtime() + timeUntilTrigger;
 
                 Intent intent = TimerService.createUpdateNotificationIntent(mContext);
                 intent.setClass(mContext, TimerAlertReceiver.class);
@@ -1119,7 +1145,7 @@ public final class TimerModel {
      * @param timer the timer whose progress bar updates should be canceled
      */
     private void cancelNotificationProgressBar(@NonNull Timer timer) {
-        if (!SdkUtils.isAtLeastAndroid16() || !SettingsDAO.areTimerLiveUpdateNotificationsEnabled(mPrefs)) {
+        if (!SdkUtils.isAtLeastAndroid16()) {
             return;
         }
 

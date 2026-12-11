@@ -149,7 +149,7 @@ public final class SettingsDAO {
         // (By using UTC offset for this comparison the various DST rules are considered)
         final TimeZone defaultTZ = TimeZone.getDefault();
         final TimeZone homeTimeZone = SettingsDAO.getHomeTimeZone(context, prefs, defaultTZ);
-        final long now = System.currentTimeMillis();
+        final long now = Utils.currentTimeMillis();
         return homeTimeZone.getOffset(now) != defaultTZ.getOffset(now);
     }
 
@@ -160,7 +160,7 @@ public final class SettingsDAO {
         String timeZoneId = prefs.getString(KEY_HOME_TIME_ZONE, DEFAULT_HOME_TIME_ZONE);
 
         // If the recorded home timezone is legal, use it.
-        final TimeZones timeZones = getTimeZones(context, System.currentTimeMillis(), isCityFlagEnabled(prefs));
+        final TimeZones timeZones = getTimeZones(context, Utils.currentTimeMillis(), isCityFlagEnabled(prefs));
         if (timeZones.contains(timeZoneId)) {
             return TimeZone.getTimeZone(timeZoneId);
         }
@@ -974,6 +974,14 @@ public final class SettingsDAO {
     }
 
     /**
+     * @return {@code true} if live update notifications are enabled for timers. {@code false} otherwise.
+     */
+    public static boolean areTimerMetricNotificationsEnabled(@NonNull SharedPreferences pref) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return pref.getBoolean(KEY_TIMER_METRIC_NOTIFICATIONS, DEFAULT_METRIC_NOTIFICATIONS);
+    }
+
+    /**
      * @return the timer creation view style.
      */
     public static String getTimerCreationViewStyle(@NonNull SharedPreferences prefs) {
@@ -1114,7 +1122,8 @@ public final class SettingsDAO {
      */
     public static boolean isAutoRoutingToExternalAudioDevice(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
-        return prefs.getBoolean(KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE, DEFAULT_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE);
+        return isAdvancedAudioPlaybackEnabled(prefs)
+            && prefs.getBoolean(KEY_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE, DEFAULT_AUTO_ROUTING_TO_EXTERNAL_AUDIO_DEVICE);
     }
 
     /**
@@ -1123,7 +1132,8 @@ public final class SettingsDAO {
      */
     public static boolean shouldUseCustomMediaVolume(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
-        return !prefs.getBoolean(KEY_SYSTEM_MEDIA_VOLUME, DEFAULT_SYSTEM_MEDIA_VOLUME);
+        return isAutoRoutingToExternalAudioDevice(prefs)
+            && !prefs.getBoolean(KEY_SYSTEM_MEDIA_VOLUME, DEFAULT_SYSTEM_MEDIA_VOLUME);
     }
 
     /**
@@ -1146,8 +1156,16 @@ public final class SettingsDAO {
      * @return {@code true} if swipe action is enabled to dismiss or snooze alarms. {@code false} otherwise.
      */
     public static boolean isSwipeActionEnabled(@NonNull SharedPreferences pref) {
-        // Default value must match the one in res/xml/settings_alarm.xml
+        // Default value must match the one in res/xml/settings_alarm_display.xml
         return pref.getBoolean(KEY_SWIPE_ACTION, DEFAULT_SWIPE_ACTION);
+    }
+
+    /**
+     * @return the slide zone height on the triggered alarm view.
+     */
+    public static int getSlideZoneHeight(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_alarm_display.xml
+        return prefs.getInt(KEY_SLIDE_ZONE_HEIGHT, DEFAULT_SLIDE_ZONE_HEIGHT);
     }
 
     /**
@@ -1256,6 +1274,14 @@ public final class SettingsDAO {
     public static Set<String> getAlarmFeaturesToDisplay(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
         return prefs.getStringSet(KEY_ALARM_FEATURES_TO_DISPLAY, DEFAULT_ALARM_FEATURES_TO_DISPLAY);
+    }
+
+    /**
+     * @return the set of the status icons to be displayed in the alarm cards.
+     */
+    public static Set<String> getStatusIconsToDisplay(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_alarm.xml
+        return prefs.getStringSet(KEY_STATUS_ICONS_TO_DISPLAY, DEFAULT_STATUS_ICONS_TO_DISPLAY);
     }
 
     /**
@@ -1875,6 +1901,14 @@ public final class SettingsDAO {
     public static boolean areStopwatchLiveUpdateNotificationsEnabled(@NonNull SharedPreferences pref) {
         // Default value must match the one in res/xml/settings_timer.xml
         return pref.getBoolean(KEY_SW_LIVE_UPDATE_NOTIFICATIONS, DEFAULT_LIVE_UPDATE_NOTIFICATIONS);
+    }
+
+    /**
+     * @return {@code true} if metric style notifications are enabled for the stopwatch. {@code false} otherwise.
+     */
+    public static boolean areStopwatchMetricNotificationsEnabled(@NonNull SharedPreferences pref) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return pref.getBoolean(KEY_SW_METRIC_NOTIFICATIONS, DEFAULT_METRIC_NOTIFICATIONS);
     }
 
     public static boolean isKeepAndroidOpenDialogDisplayed(@NonNull SharedPreferences prefs) {
