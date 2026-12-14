@@ -14,7 +14,7 @@ public class CustomRingtoneHolder extends RingtoneHolder {
 
     private final boolean mIsReadable;
 
-    CustomRingtoneHolder(@NonNull CustomRingtone ringtone, boolean isReadable) {
+    public CustomRingtoneHolder(@NonNull CustomRingtone ringtone, boolean isReadable) { // fork: public for SpotifyRingtoneHolder
         super(ringtone.getUri(), ringtone.getTitle());
         mIsReadable = isReadable;
     }

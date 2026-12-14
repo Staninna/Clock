@@ -8,7 +8,6 @@ package com.best.deskclock.alarms;
 
 import android.content.Context;
 import android.media.AudioManager;
-import android.net.Uri;
 import android.os.Vibrator;
 
 import androidx.annotation.NonNull;
@@ -18,9 +17,6 @@ import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.ringtone.AsyncRingtonePlayer;
 import com.best.deskclock.ringtone.RingtonePlayer;
-import com.best.deskclock.spotify.SpotifyAlarmPlayer;
-import com.best.deskclock.spotify.SpotifyAlarmRinger;
-import com.best.deskclock.spotify.SpotifyUtils;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
@@ -68,9 +64,8 @@ public final class AlarmKlaxon {
             instance.mVibrationRunnable = null;
         }
 
-        // Called even if this process didn't start the alarm: a Spotify alarm started by a
-        // previous process must still be stopped.
-        SpotifyAlarmPlayer.stop();
+        // fork: called even if this process didn't start the alarm: a Spotify alarm started by a previous process must stop too
+        com.best.deskclock.fork.spotify.SpotifyAlarmPlayer.stop();
 
         if (instance.mStarted) {
             instance.mStarted = false;
@@ -110,22 +105,37 @@ public final class AlarmKlaxon {
         AlarmKlaxon instance = getInstance();
         boolean isRingtoneSilent = RingtoneUtils.RINGTONE_SILENT.equals(alarmInstance.mRingtone);
 
+        final com.best.deskclock.fork.spotify.SpotifyAlarmRinger.Fallback playRingtone = ringtone -> { // fork: called below, by the Spotify ringer
         if (!isRingtoneSilent) {
-            if (SpotifyUtils.isSpotifyAlarmUri(alarmInstance.mRingtone)) {
-                // If Spotify can't ring, or fails while ringing, a regular ringtone takes over.
-                final boolean ringsWithSpotify = SpotifyAlarmRinger.start(appContext, alarmInstance,
-                    config.isAdvancedAudio, config.isPerAlarmVolume ? alarmInstance.mAlarmVolume : -1, fallback -> {
-                        if (instance.mStarted) {
-                            instance.playRingtone(appContext, config, alarmInstance, fallback);
-                        }
-                    });
-                if (!ringsWithSpotify) {
-                    instance.playRingtone(appContext, config, alarmInstance, SpotifyAlarmRinger.getFallbackRingtone(appContext));
-                }
+            // Crescendo duration always in milliseconds
+            final int crescendoDuration = alarmInstance.mCrescendoDuration * 1000;
+            if (DeviceUtils.isUserUnlocked(appContext) && config.isAdvancedAudio) {
+                LogUtils.v("AlarmKlaxon.start() with ExoPlayer");
+
+                instance.getRingtonePlayer(config.ringtonePlayerConfig()).play(ringtone, crescendoDuration); // fork: or Spotify's fallback
             } else {
-                instance.playRingtone(appContext, config, alarmInstance, alarmInstance.mRingtone);
+                LogUtils.v("AlarmKlaxon.start() with MediaPlayer");
+
+                if (config.isPerAlarmVolume) {
+                    AudioManager audioManager = appContext.getSystemService(AudioManager.class);
+
+                    if (instance.mPreviousAlarmVolume == -1) {
+                        instance.mPreviousAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
+                    }
+
+                    int currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
+                    if (currentVolume != alarmInstance.mAlarmVolume) {
+                        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, alarmInstance.mAlarmVolume, 0);
+                    }
+                }
+
+                instance.getAsyncRingtonePlayer().play(ringtone, crescendoDuration); // fork: or Spotify's fallback
             }
         }
+        }; // fork: end of playRingtone
+        // fork: plays the alarm's ringtone with playRingtone, or Spotify content with Spotify (playRingtone is then the fallback)
+        com.best.deskclock.fork.spotify.SpotifyAlarmRinger.ring(appContext, alarmInstance, config.isAdvancedAudio,
+            config.isPerAlarmVolume ? alarmInstance.mAlarmVolume : -1, () -> instance.mStarted, playRingtone);
 
         if (alarmInstance.mVibrate) {
             long delayInMillis;
@@ -182,38 +192,6 @@ public final class AlarmKlaxon {
                 sInstance.mRingtonePlayer.stop();
                 sInstance.mRingtonePlayer = null;
             }
-        }
-    }
-
-    /**
-     * Plays a regular ringtone (anything but Spotify) with ExoPlayer or MediaPlayer.
-     */
-    private void playRingtone(@NonNull Context appContext, @NonNull Config config,
-                              @NonNull AlarmInstance alarmInstance, @NonNull Uri ringtoneUri) {
-
-        // Crescendo duration always in milliseconds
-        final int crescendoDuration = alarmInstance.mCrescendoDuration * 1000;
-        if (DeviceUtils.isUserUnlocked(appContext) && config.isAdvancedAudio) {
-            LogUtils.v("AlarmKlaxon.start() with ExoPlayer");
-
-            getRingtonePlayer(config.ringtonePlayerConfig()).play(ringtoneUri, crescendoDuration);
-        } else {
-            LogUtils.v("AlarmKlaxon.start() with MediaPlayer");
-
-            if (config.isPerAlarmVolume) {
-                AudioManager audioManager = appContext.getSystemService(AudioManager.class);
-
-                if (mPreviousAlarmVolume == -1) {
-                    mPreviousAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
-                }
-
-                int currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
-                if (currentVolume != alarmInstance.mAlarmVolume) {
-                    audioManager.setStreamVolume(AudioManager.STREAM_ALARM, alarmInstance.mAlarmVolume, 0);
-                }
-            }
-
-            getAsyncRingtonePlayer().play(ringtoneUri, crescendoDuration);
         }
     }
 

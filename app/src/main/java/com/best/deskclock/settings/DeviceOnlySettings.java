@@ -5,8 +5,8 @@ package com.best.deskclock.settings;
 import androidx.annotation.NonNull;
 
 import com.best.deskclock.homeassistant.HomeAssistantSettings;
-import com.best.deskclock.spotify.SpotifyAccount;
-import com.best.deskclock.spotify.SpotifyAlarmPlayer;
+import com.best.deskclock.fork.spotify.SpotifyAccount;
+import com.best.deskclock.fork.spotify.SpotifyAlarmPlayer;
 
 import org.json.JSONObject;
 

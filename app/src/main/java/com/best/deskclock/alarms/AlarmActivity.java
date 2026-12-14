@@ -87,7 +87,6 @@ import com.best.deskclock.databinding.AlarmActivityBinding;
 import com.best.deskclock.events.Events;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
-import com.best.deskclock.spotify.SpotifyAlarmPlayer;
 import com.best.deskclock.uicomponents.AnalogClock;
 import com.best.deskclock.uicomponents.PillView;
 import com.best.deskclock.uidata.UiConfig;
@@ -435,8 +434,8 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
             mReceiverRegistered = true;
         }
 
-        // A visible alarm screen may start activities: lets a Spotify alarm reliably start Spotify.
-        SpotifyAlarmPlayer.onAlarmScreenVisible(this);
+        // fork: a visible alarm screen may start activities: lets a Spotify alarm reliably start Spotify
+        com.best.deskclock.fork.spotify.SpotifyAlarmPlayer.onAlarmScreenVisible(this);
 
         resetAnimations();
     }

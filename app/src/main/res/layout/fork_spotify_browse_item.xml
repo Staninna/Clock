@@ -17,7 +17,7 @@
         android:id="@+id/cover"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="@drawable/bg_spotify_cover"
+        android:background="@drawable/fork_spotify_cover_background"
         android:clipToOutline="true"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import android.app.Activity;
 import android.app.ActivityOptions;

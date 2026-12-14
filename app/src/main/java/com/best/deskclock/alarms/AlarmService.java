@@ -43,7 +43,6 @@ import com.best.deskclock.events.Events;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.ringtone.RingtonePlayer;
-import com.best.deskclock.spotify.SpotifyAlarmPlayer;
 import com.best.deskclock.utils.AlarmUtils;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.LogUtils;
@@ -632,11 +631,11 @@ public class AlarmService extends Service {
 
         mPendingAlarmIds.clear();
 
+        // fork: a Spotify alarm started by a process that died must not keep playing
+        if (mCurrentAlarm == null) com.best.deskclock.fork.spotify.SpotifyAlarmPlayer.stop();
+
         if (mCurrentAlarm != null) {
             cleanupAndStop();
-        } else {
-            // A Spotify alarm started by a process that died must not keep playing.
-            SpotifyAlarmPlayer.stop();
         }
 
         cancelCoverScreenLaunch();

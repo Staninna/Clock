@@ -31,8 +31,6 @@ public class RingtoneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public static final int VIEW_TYPE_CUSTOM_SOUND = -R.layout.ringtone_item_sound;
     public static final int VIEW_TYPE_HEADER = R.layout.ringtone_item_header;
     public static final int VIEW_TYPE_BUTTON_TIP = Integer.MIN_VALUE;
-    public static final int VIEW_TYPE_SPOTIFY_SOUND = Integer.MIN_VALUE + 1;
-    public static final int VIEW_TYPE_SPOTIFY_ADD = Integer.MIN_VALUE + 2;
 
     private List<RingtoneItem> mItems = new ArrayList<>();
     private final UiConfig.Fonts mFonts;
@@ -132,13 +130,11 @@ public class RingtoneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        // fork: "browse" and "add from link" rows of the Spotify section
+        if (viewType == com.best.deskclock.fork.spotify.SpotifyActionRow.VIEW_TYPE) return com.best.deskclock.fork.spotify.SpotifyActionRow.createViewHolder(parent, mFonts);
 
         if (viewType == VIEW_TYPE_HEADER) {
             return new HeaderViewHolder(inflater.inflate(viewType, parent, false), mFonts);
-        } else if (viewType == VIEW_TYPE_SPOTIFY_ADD) {
-            return new SpotifyAddViewHolder(inflater.inflate(R.layout.ringtone_item_sound, parent, false), mFonts);
-        } else if (viewType == VIEW_TYPE_SPOTIFY_SOUND) {
-            return new RingtoneViewHolder(inflater.inflate(R.layout.ringtone_item_sound, parent, false), this, mFonts);
         } else if (viewType == VIEW_TYPE_BUTTON_TIP) {
             return new AddButtonTipViewHolder(inflater.inflate(R.layout.ringtone_item_sound, parent, false), this, mFonts);
         } else if (viewType == VIEW_TYPE_AUTOPLAY_SWITCH) {
@@ -151,11 +147,10 @@ public class RingtoneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         RingtoneItem item = mItems.get(position);
+        if (item instanceof com.best.deskclock.fork.spotify.SpotifyActionRow row) row.bind(holder); // fork: Spotify section
 
         if (holder instanceof RingtoneViewHolder ringtoneViewHolder) {
             ringtoneViewHolder.bind((RingtoneHolder) item, mListener);
-        } else if (holder instanceof SpotifyAddViewHolder spotifyAddViewHolder) {
-            spotifyAddViewHolder.bind((SpotifyAddHolder) item, mListener);
         } else if (holder instanceof HeaderViewHolder headerViewHolder) {
             headerViewHolder.bind((HeaderHolder) item);
         } else if (holder instanceof AutoplaySwitchViewHolder switchViewHolder) {
@@ -196,12 +191,6 @@ public class RingtoneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         void onRemoveRingtoneClick(@NonNull RingtoneHolder holder);
 
         void onAutoPlayToggled(boolean isEnabled);
-
-        default void onAddSpotifyClick() {
-        }
-
-        default void onBrowseSpotifyClick() {
-        }
     }
 
 }

@@ -31,6 +31,7 @@ public abstract class RingtoneHolder implements RingtoneAdapter.RingtoneItem {
     }
 
     boolean isSilent() {
+        if (com.best.deskclock.fork.spotify.SpotifyUtils.isSpotifyAlarmUri(getUri())) return true; // fork: Spotify sounds have no preview
         return RingtoneUtils.RINGTONE_SILENT.equals(getUri());
     }
 

@@ -348,9 +348,8 @@ public class AlarmVolumeDialogFragment extends DialogFragment {
             ringtoneUri = RingtoneUtils.getRandomRingtoneUri();
         } else if (RingtoneUtils.isRandomCustomRingtone(ringtoneUri)) {
             ringtoneUri = RingtoneUtils.getRandomCustomRingtoneUri();
-        } else {
-            ringtoneUri = RingtoneUtils.getPreviewableUri(ringtoneUri);
         }
+        ringtoneUri = com.best.deskclock.fork.spotify.SpotifyUtils.getPreviewableUri(ringtoneUri); // fork: the app can't play Spotify content
 
         // Start ringtone with volume applied
         RingtonePreviewKlaxon.startPreviewOnlyFromSpeakers(ringtoneUri);

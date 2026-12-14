@@ -31,7 +31,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.best.deskclock.R;
-import com.best.deskclock.spotify.SpotifyUtils;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.FileUtils;
 import com.best.deskclock.utils.LogUtils;
@@ -247,11 +246,8 @@ public final class RingtoneModel {
         if (RingtoneUtils.RINGTONE_SILENT.equals(uri)) {
             return localizedContext.getString(R.string.silent_ringtone_title);
         }
-
-        // Special case: Spotify content is named by the user (or by its type).
-        if (SpotifyUtils.isSpotifyAlarmUri(uri)) {
-            return SpotifyUtils.getTitle(localizedContext, uri);
-        }
+        // fork: Spotify content is named by the user (or by its type)
+        if (com.best.deskclock.fork.spotify.SpotifyUtils.isSpotifyAlarmUri(uri)) return com.best.deskclock.fork.spotify.SpotifyUtils.getTitle(localizedContext, uri);
 
         // If the ringtone is custom, it has its own title.
         final CustomRingtone customRingtone = getCustomRingtone(uri);

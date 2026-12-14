@@ -21,16 +21,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:endIconMode="custom"
-            app:endIconDrawable="@drawable/ic_content_paste"
-            app:endIconContentDescription="@string/spotify_paste"
+            app:endIconDrawable="@drawable/ic_fork_content_paste"
+            app:endIconContentDescription="@string/fork_spotify_paste"
             app:helperTextEnabled="true"
-            app:helperText="@string/spotify_link_helper">
+            app:helperText="@string/fork_spotify_link_helper">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edit_link"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="@string/spotify_link_hint"
+                android:hint="@string/fork_spotify_link_hint"
                 android:inputType="textUri"
                 android:imeOptions="actionNext"
                 tools:ignore="TextContrastCheck" />
@@ -47,7 +47,7 @@
                 android:id="@+id/edit_name"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="@string/spotify_name_hint"
+                android:hint="@string/fork_spotify_name_hint"
                 android:inputType="textCapSentences"
                 android:imeOptions="actionDone"
                 tools:ignore="TextContrastCheck" />
@@ -60,7 +60,7 @@
             android:layout_height="wrap_content"
             android:paddingTop="16dp"
             android:paddingHorizontal="2dp"
-            android:text="@string/spotify_fallback_info"
+            android:text="@string/fork_spotify_fallback_info"
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?android:attr/textColorSecondary" />
 
@@ -82,7 +82,7 @@
             android:background="?attr/selectableItemBackground"
             android:drawableEnd="@drawable/ic_open_in_new"
             android:drawablePadding="20dp"
-            android:text="@string/spotify_open_app"
+            android:text="@string/fork_spotify_open_app"
             android:textSize="16sp" />
 
     </LinearLayout>

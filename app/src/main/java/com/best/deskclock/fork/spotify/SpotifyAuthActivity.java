@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -42,7 +42,7 @@ public class SpotifyAuthActivity extends Activity {
             @Override
             public void onLoggedIn(@NonNull SpotifyWebApi.Profile profile) {
                 Toast.makeText(getApplicationContext(),
-                    getString(R.string.spotify_logged_in_toast, profile.displayName()), Toast.LENGTH_SHORT).show();
+                    getString(R.string.fork_spotify_logged_in_toast, profile.displayName()), Toast.LENGTH_SHORT).show();
                 finish();
             }
 
@@ -50,13 +50,13 @@ public class SpotifyAuthActivity extends Activity {
             public void onFailed(@NonNull String reason) {
                 final String message;
                 if ("access_denied".equals(reason)) {
-                    message = getString(R.string.spotify_login_cancelled);
+                    message = getString(R.string.fork_spotify_login_cancelled);
                 } else if (SpotifyAccount.REASON_USER_NOT_ALLOWED.equals(reason)) {
-                    message = getString(R.string.spotify_login_user_not_allowed);
+                    message = getString(R.string.fork_spotify_login_user_not_allowed);
                 } else if ("network".equals(reason)) {
-                    message = getString(R.string.spotify_login_network);
+                    message = getString(R.string.fork_spotify_login_network);
                 } else {
-                    message = getString(R.string.spotify_login_failed_reason, reason);
+                    message = getString(R.string.fork_spotify_login_failed_reason, reason);
                 }
                 Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show();
                 finish();

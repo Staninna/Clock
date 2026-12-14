@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 
@@ -37,7 +37,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.best.deskclock.R;
 import com.best.deskclock.data.SettingsDAO;
-import com.best.deskclock.databinding.SpotifyBrowseDialogBinding;
+import com.best.deskclock.databinding.ForkSpotifyBrowseDialogBinding;
 import com.best.deskclock.uicomponents.CustomDialog;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
@@ -60,7 +60,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
 
     private enum Mode { SETUP, LOGIN, BROWSE }
 
-    private SpotifyBrowseDialogBinding mBinding;
+    private ForkSpotifyBrowseDialogBinding mBinding;
     private Button mPositiveButton;
     private Mode mMode;
     private Typeface mTypeface;
@@ -85,7 +85,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         mTypeface = ThemeUtils.loadFont(SettingsDAO.getGeneralFont(getDefaultSharedPreferences(requireContext())));
-        mBinding = SpotifyBrowseDialogBinding.inflate(getLayoutInflater());
+        mBinding = ForkSpotifyBrowseDialogBinding.inflate(getLayoutInflater());
 
         for (TextView view : new TextView[]{mBinding.setupText, mBinding.openDashboard, mBinding.loginText,
             mBinding.accountText, mBinding.logoutButton, mBinding.listTitle, mBinding.emptyText,
@@ -127,11 +127,11 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         return CustomDialog.create(
             requireContext(),
             null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_queue_music),
-            getString(R.string.spotify_browse_title),
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_fork_queue_music),
+            getString(R.string.fork_spotify_browse_title),
             null,
             mBinding.getRoot(),
-            getString(R.string.spotify_login_button),
+            getString(R.string.fork_spotify_login_button),
             null,
             getString(android.R.string.cancel),
             null,
@@ -188,8 +188,8 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         if (mode == Mode.BROWSE) {
             String name = SpotifyAccount.getUserName(requireContext());
             mBinding.accountText.setText(getString(SpotifyAccount.isPremium(requireContext())
-                ? R.string.spotify_logged_in_as_premium
-                : R.string.spotify_logged_in_as_free, name));
+                ? R.string.fork_spotify_logged_in_as_premium
+                : R.string.fork_spotify_logged_in_as_free, name));
 
             if (mMode != Mode.BROWSE) {
                 loadPlaylists();
@@ -208,12 +208,12 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         switch (mMode) {
             case SETUP -> {
                 mPositiveButton.setVisibility(View.VISIBLE);
-                mPositiveButton.setText(R.string.spotify_login_button);
+                mPositiveButton.setText(R.string.fork_spotify_login_button);
                 mPositiveButton.setEnabled(SpotifyAccount.isValidClientId(textOf(mBinding.clientId.getText())));
             }
             case LOGIN -> {
                 mPositiveButton.setVisibility(View.VISIBLE);
-                mPositiveButton.setText(R.string.spotify_login_button);
+                mPositiveButton.setText(R.string.fork_spotify_login_button);
                 mPositiveButton.setEnabled(true);
             }
             case BROWSE -> mPositiveButton.setVisibility(View.GONE);
@@ -230,7 +230,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         }
 
         if (!SpotifyAccount.startLogin(requireContext())) {
-            Toast.makeText(requireContext(), R.string.spotify_no_browser, Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), R.string.fork_spotify_no_browser, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -239,12 +239,12 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
 
     private void loadPlaylists() {
         if (mPlaylists != null) {
-            showItems(mPlaylists, R.string.spotify_your_playlists, R.string.spotify_no_playlists);
+            showItems(mPlaylists, R.string.fork_spotify_your_playlists, R.string.fork_spotify_no_playlists);
             return;
         }
 
         final int requestId = ++mRequestId;
-        showLoading(R.string.spotify_your_playlists);
+        showLoading(R.string.fork_spotify_your_playlists);
         final android.content.Context appContext = requireContext().getApplicationContext();
 
         SpotifyAccount.EXECUTOR.execute(() -> {
@@ -268,7 +268,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
                 if (result != null) {
                     mPlaylists = result;
                     if (textOf(mBinding.search.getText()).trim().isEmpty()) {
-                        showItems(result, R.string.spotify_your_playlists, R.string.spotify_no_playlists);
+                        showItems(result, R.string.fork_spotify_your_playlists, R.string.fork_spotify_no_playlists);
                     }
                 } else {
                     showError(errorCode);
@@ -290,7 +290,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         }
 
         final int requestId = ++mRequestId;
-        showLoading(R.string.spotify_search_results);
+        showLoading(R.string.fork_spotify_search_results);
         final android.content.Context appContext = requireContext().getApplicationContext();
 
         SpotifyAccount.EXECUTOR.execute(() -> {
@@ -312,7 +312,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
                     return;
                 }
                 if (result != null) {
-                    showItems(result, R.string.spotify_search_results, R.string.spotify_no_results);
+                    showItems(result, R.string.fork_spotify_search_results, R.string.fork_spotify_no_results);
                 } else {
                     showError(errorCode);
                 }
@@ -343,8 +343,8 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         mAdapter.setItems(new ArrayList<>());
         mBinding.emptyText.setVisibility(View.VISIBLE);
         mBinding.emptyText.setText(httpCode == null
-            ? getString(R.string.spotify_error_network)
-            : getString(R.string.spotify_error_http, httpCode));
+            ? getString(R.string.fork_spotify_error_network)
+            : getString(R.string.fork_spotify_error_http, httpCode));
 
         // Logged out because the access was revoked: show the login again.
         if (!SpotifyAccount.isLoggedIn(requireContext())) {
@@ -365,7 +365,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
     private void copy(@NonNull String text) {
         ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
         clipboard.setPrimaryClip(ClipData.newPlainText("Redirect URI", text));
-        Toast.makeText(requireContext(), R.string.spotify_copied, Toast.LENGTH_SHORT).show();
+        Toast.makeText(requireContext(), R.string.fork_spotify_copied, Toast.LENGTH_SHORT).show();
     }
 
     private void pasteClientId() {
@@ -383,7 +383,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException e) {
-            Toast.makeText(requireContext(), R.string.spotify_no_browser, Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), R.string.fork_spotify_no_browser, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -425,7 +425,7 @@ public class SpotifyBrowseDialogFragment extends DialogFragment {
         @NonNull
         @Override
         public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.spotify_browse_item, parent, false));
+            return new Holder(LayoutInflater.from(parent.getContext()).inflate(R.layout.fork_spotify_browse_item, parent, false));
         }
 
         @Override

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;

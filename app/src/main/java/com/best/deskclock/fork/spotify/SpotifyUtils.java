@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.text.TextUtils;
 
@@ -44,12 +45,12 @@ public final class SpotifyUtils {
 
     /** Content types that Spotify can start playing from a link. */
     public enum Type {
-        TRACK("track", R.string.spotify_type_track),
-        ALBUM("album", R.string.spotify_type_album),
-        PLAYLIST("playlist", R.string.spotify_type_playlist),
-        ARTIST("artist", R.string.spotify_type_artist),
-        SHOW("show", R.string.spotify_type_show),
-        EPISODE("episode", R.string.spotify_type_episode);
+        TRACK("track", R.string.fork_spotify_type_track),
+        ALBUM("album", R.string.fork_spotify_type_album),
+        PLAYLIST("playlist", R.string.fork_spotify_type_playlist),
+        ARTIST("artist", R.string.fork_spotify_type_artist),
+        SHOW("show", R.string.fork_spotify_type_show),
+        EPISODE("episode", R.string.fork_spotify_type_episode);
 
         public final String key;
         @StringRes
@@ -125,7 +126,7 @@ public final class SpotifyUtils {
                 return title;
             }
 
-            return context.getString(R.string.spotify_untitled_source, context.getString(type.labelRes));
+            return context.getString(R.string.fork_spotify_untitled_source, context.getString(type.labelRes));
         }
     }
 
@@ -268,7 +269,7 @@ public final class SpotifyUtils {
     public static String getTitle(@NonNull Context context, @NonNull Uri alarmUri) {
         Source source = fromAlarmUri(alarmUri);
         return source == null
-            ? context.getString(R.string.spotify_invalid_source)
+            ? context.getString(R.string.fork_spotify_invalid_source)
             : source.displayTitle(context);
     }
 
@@ -292,6 +293,15 @@ public final class SpotifyUtils {
         return new Intent(Intent.ACTION_VIEW, Uri.parse(source.spotifyUri() + ":play"))
             .setPackage(SPOTIFY_PACKAGE)
             .putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://com.best.deskclock"));
+    }
+
+    /**
+     * @return a URI that the app's own players can preview: Spotify content can't be played by the
+     * app, so the default alarm sound is used instead.
+     */
+    @NonNull
+    public static Uri getPreviewableUri(@NonNull Uri uri) {
+        return isSpotifyAlarmUri(uri) ? RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) : uri;
     }
 
     /**

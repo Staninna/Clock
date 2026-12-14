@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import android.app.NotificationManager;
 import android.content.Context;
@@ -21,6 +21,8 @@ import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Rings an alarm whose ringtone is Spotify content.
  *
@@ -38,6 +40,31 @@ public final class SpotifyAlarmRinger {
     }
 
     /**
+     * Plays the ringtone of an alarm: Spotify content with Spotify, anything else with
+     * {@code ringtonePlayer}. If Spotify can't ring, or fails while ringing, {@code ringtonePlayer}
+     * plays a regular ringtone.
+     *
+     * @param isRinging whether the alarm still rings when Spotify fails
+     */
+    public static void ring(@NonNull Context appContext, @NonNull AlarmInstance alarmInstance, boolean isAdvancedAudio,
+                            int alarmVolume, @NonNull BooleanSupplier isRinging, @NonNull Fallback ringtonePlayer) {
+
+        if (!SpotifyUtils.isSpotifyAlarmUri(alarmInstance.mRingtone)) {
+            ringtonePlayer.play(alarmInstance.mRingtone);
+            return;
+        }
+
+        final boolean ringsWithSpotify = start(appContext, alarmInstance, isAdvancedAudio, alarmVolume, fallback -> {
+            if (isRinging.getAsBoolean()) {
+                ringtonePlayer.play(fallback);
+            }
+        });
+        if (!ringsWithSpotify) {
+            ringtonePlayer.play(getFallbackRingtone(appContext));
+        }
+    }
+
+    /**
      * Starts the alarm with Spotify, if Spotify can ring it right now.
      *
      * @param isAdvancedAudio whether the app's own player is used (it can route audio to the phone)
@@ -46,8 +73,8 @@ public final class SpotifyAlarmRinger {
      * @return {@code false} if Spotify can't ring the alarm: the caller must play
      * {@link #getFallbackRingtone} ({@code lateFallback} is not called then)
      */
-    public static boolean start(@NonNull Context appContext, @NonNull AlarmInstance alarmInstance,
-                                boolean isAdvancedAudio, int alarmVolume, @NonNull Fallback lateFallback) {
+    private static boolean start(@NonNull Context appContext, @NonNull AlarmInstance alarmInstance,
+                                 boolean isAdvancedAudio, int alarmVolume, @NonNull Fallback lateFallback) {
 
         final SpotifyUtils.Source source = SpotifyUtils.fromAlarmUri(alarmInstance.mRingtone);
         String unusableReason = getUnusableReason(source != null,

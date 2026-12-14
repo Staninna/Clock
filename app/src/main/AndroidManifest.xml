@@ -215,7 +215,7 @@
 
         <!-- Receives the redirect of the Spotify login page -->
         <activity
-            android:name="com.best.deskclock.spotify.SpotifyAuthActivity"
+            android:name="com.best.deskclock.fork.spotify.SpotifyAuthActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"

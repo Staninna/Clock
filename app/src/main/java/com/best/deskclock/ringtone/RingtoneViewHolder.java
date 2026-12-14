@@ -29,7 +29,6 @@ public class RingtoneViewHolder extends RecyclerView.ViewHolder {
     private final Drawable mErrorIcon;
     private final Drawable mSilentIcon;
     private final Drawable mRandomIcon;
-    private final Drawable mSpotifyIcon;
     private final Drawable mPlayIcon;
     private final Drawable mStopIcon;
 
@@ -44,7 +43,6 @@ public class RingtoneViewHolder extends RecyclerView.ViewHolder {
         mRingtoneIcon = AppCompatResources.getDrawable(context, R.drawable.ic_ringtone_active_animated);
 
         mRandomIcon = adapter.getRandomIcon();
-        mSpotifyIcon = AppCompatResources.getDrawable(context, R.drawable.ic_queue_music);
         mErrorIcon = adapter.getErrorIcon();
         mSilentIcon = adapter.getSilentIcon();
         mPlayIcon = adapter.getPlayIcon();
@@ -66,18 +64,14 @@ public class RingtoneViewHolder extends RecyclerView.ViewHolder {
 
         setupIcon(itemHolder);
 
-        if (getItemViewType() == RingtoneAdapter.VIEW_TYPE_CUSTOM_SOUND
-            || getItemViewType() == RingtoneAdapter.VIEW_TYPE_SPOTIFY_SOUND) {
+        if (getItemViewType() == RingtoneAdapter.VIEW_TYPE_CUSTOM_SOUND) {
             mBinding.deleteRingtoneButton.setVisibility(View.VISIBLE);
             mBinding.deleteRingtoneButton.setOnClickListener(v -> listener.onRemoveRingtoneClick(itemHolder));
         } else {
             mBinding.deleteRingtoneButton.setVisibility(View.GONE);
         }
 
-        // Spotify sounds have no preview: they only play from the Spotify app when the alarm rings.
-        final boolean canPreview = !itemHolder.isSilent()
-            && getItemViewType() != RingtoneAdapter.VIEW_TYPE_SPOTIFY_SOUND;
-        if (canPreview && isSelected && !mAdapter.isAutoPlayEnabled()) {
+        if (!itemHolder.isSilent() && isSelected && !mAdapter.isAutoPlayEnabled()) {
             mBinding.playRingtoneButton.setImageDrawable(itemHolder.isPlaying() ? mStopIcon : mPlayIcon);
             mBinding.playRingtoneButton.setAlpha(alpha);
             mBinding.playRingtoneButton.setVisibility(View.VISIBLE);
@@ -107,6 +101,7 @@ public class RingtoneViewHolder extends RecyclerView.ViewHolder {
     }
 
     private void setupIcon(@NonNull RingtoneHolder itemHolder) {
+        if (com.best.deskclock.fork.spotify.SpotifyPicker.showIcon(mBinding.ringtoneImage, itemHolder.getUri())) return; // fork: Spotify icon
         if (getItemViewType() == RingtoneAdapter.VIEW_TYPE_CUSTOM_SOUND) {
             CustomRingtoneHolder customHolder = (CustomRingtoneHolder) itemHolder;
             if (customHolder.isReadable()) {
@@ -114,8 +109,6 @@ public class RingtoneViewHolder extends RecyclerView.ViewHolder {
             } else {
                 mBinding.ringtoneImage.setImageDrawable(mErrorIcon);
             }
-        } else if (getItemViewType() == RingtoneAdapter.VIEW_TYPE_SPOTIFY_SOUND) {
-            mBinding.ringtoneImage.setImageDrawable(mSpotifyIcon);
         } else if (itemHolder.isSilent()) {
             mBinding.ringtoneImage.setImageDrawable(mSilentIcon);
         } else if (itemHolder.isRandom()) {

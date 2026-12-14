@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.spotify;
+package com.best.deskclock.fork.spotify;
 
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 
@@ -28,7 +28,7 @@ import androidx.fragment.app.FragmentManager;
 
 import com.best.deskclock.R;
 import com.best.deskclock.data.SettingsDAO;
-import com.best.deskclock.databinding.SpotifySourceDialogBinding;
+import com.best.deskclock.databinding.ForkSpotifySourceDialogBinding;
 import com.best.deskclock.uicomponents.CustomDialog;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
@@ -51,7 +51,7 @@ public class SpotifySourceDialogFragment extends DialogFragment {
     private static final String STATE_LINK = "state_link";
     private static final String STATE_NAME = "state_name";
 
-    private SpotifySourceDialogBinding mBinding;
+    private ForkSpotifySourceDialogBinding mBinding;
     private Button mOkButton;
     private String mLastClipboardLink;
 
@@ -109,7 +109,7 @@ public class SpotifySourceDialogFragment extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         final Typeface typeface = ThemeUtils.loadFont(SettingsDAO.getGeneralFont(getDefaultSharedPreferences(requireContext())));
-        mBinding = SpotifySourceDialogBinding.inflate(getLayoutInflater());
+        mBinding = ForkSpotifySourceDialogBinding.inflate(getLayoutInflater());
 
         mBinding.textInputLayoutLink.setTypeface(typeface);
         mBinding.editLink.setTypeface(typeface);
@@ -152,17 +152,17 @@ public class SpotifySourceDialogFragment extends DialogFragment {
         } else {
             mBinding.openSpotify.setVisibility(View.GONE);
             mBinding.openSpotifyDivider.setVisibility(View.GONE);
-            mBinding.spotifyInfo.setText(R.string.spotify_not_installed_info);
+            mBinding.spotifyInfo.setText(R.string.fork_spotify_not_installed_info);
         }
 
         return CustomDialog.create(
             requireContext(),
             null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_queue_music),
-            getString(existing == null ? R.string.spotify_add_title : R.string.spotify_edit_title),
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_fork_queue_music),
+            getString(existing == null ? R.string.fork_spotify_add_title : R.string.fork_spotify_edit_title),
             null,
             mBinding.getRoot(),
-            getString(existing == null ? R.string.spotify_add_button : android.R.string.ok),
+            getString(existing == null ? R.string.fork_spotify_add_button : android.R.string.ok),
             (d, w) -> deliverResult(),
             getString(android.R.string.cancel),
             null,
@@ -228,7 +228,7 @@ public class SpotifySourceDialogFragment extends DialogFragment {
         SpotifyUtils.Source source = SpotifyUtils.parse(clip);
         if (source == null) {
             if (userRequested) {
-                Toast.makeText(requireContext(), R.string.spotify_clipboard_empty, Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), R.string.fork_spotify_clipboard_empty, Toast.LENGTH_SHORT).show();
             }
             return;
         }
@@ -273,13 +273,13 @@ public class SpotifySourceDialogFragment extends DialogFragment {
 
         if (source != null) {
             mBinding.textInputLayoutLink.setError(null);
-            mBinding.textInputLayoutLink.setHelperText(getString(R.string.spotify_link_detected,
+            mBinding.textInputLayoutLink.setHelperText(getString(R.string.fork_spotify_link_detected,
                 getString(source.type().labelRes)));
         } else if (link.trim().isEmpty() || SpotifyUtils.looksLikeLinkInProgress(link)) {
             mBinding.textInputLayoutLink.setError(null);
-            mBinding.textInputLayoutLink.setHelperText(getString(R.string.spotify_link_helper));
+            mBinding.textInputLayoutLink.setHelperText(getString(R.string.fork_spotify_link_helper));
         } else {
-            mBinding.textInputLayoutLink.setError(getString(R.string.spotify_link_invalid));
+            mBinding.textInputLayoutLink.setError(getString(R.string.fork_spotify_link_invalid));
         }
 
         if (mOkButton != null) {
