@@ -722,6 +722,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
         mBinding.fab.setCustomSize((int) dpToPx(SettingsDAO.getCentralFabSize(getPrefs()), getDisplayMetrics()));
         mBinding.leftButton.setCustomSize((int) dpToPx(SettingsDAO.getSideFabSize(getPrefs()), getDisplayMetrics()));
         mBinding.rightButton.setCustomSize((int) dpToPx(SettingsDAO.getSideFabSize(getPrefs()), getDisplayMetrics()));
+        com.best.deskclock.fork.theme.ForkExpressive.styleMainScreen(mBinding.toolbar, mBinding.fab, mBinding.leftButton, mBinding.rightButton); // fork: Expressive title and buttons
 
         // Configure the buttons shared by the tabs.
         mBinding.fab.setOnClickListener(view -> {

@@ -169,6 +169,7 @@ public abstract class BaseTimerItem extends ConstraintLayout {
         final boolean blinkOff = SystemClock.elapsedRealtime() % 1000 < 500;
 
         mTimerTextController.setTimeString(timer.getRemainingTime());
+        com.best.deskclock.fork.theme.ForkExpressive.waveWhileRunning(getProgressIndicator(), timer.isRunning()); // fork: Expressive wavy ring while running
 
         if (getProgressIndicator() != null) {
             final boolean isBlinking = timer.isExpired() || timer.isMissed();

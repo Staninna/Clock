@@ -56,7 +56,8 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <com.best.deskclock.uicomponents.StopwatchCircleView
+        <!-- fork: Expressive stopwatch dial instead of upstream's StopwatchCircleView -->
+        <com.best.deskclock.fork.stopwatch.ExpressiveStopwatchView
             android:id="@+id/stopwatch_circle"
             android:layout_width="0dp"
             android:layout_height="0dp"

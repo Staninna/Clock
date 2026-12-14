@@ -106,6 +106,7 @@ public class BaseActivity extends AppCompatActivity {
         ThemeUtils.setActivityEnterTransition(this, SettingsDAO.isFadeTransitionsEnabled(mPrefs));
 
         applyThemeAndAccentColor();
+        com.best.deskclock.fork.theme.ForkExpressive.applyTheme(this); // fork: Material 3 Expressive styles over upstream's theme
 
         // To manually manage insets
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

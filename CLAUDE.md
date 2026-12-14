@@ -13,8 +13,8 @@ to work safely.
 - Install mode: replace. The fork keeps upstream's application ID (`com.best.deskclock`).
 - Release build: `:app:assembleRelease`, JDK 21. `.github/workflows/release.yml` is the only release
   path.
-- The app has no unit tests, so check alarm behavior on an emulator. A clock that fails to ring or
-  dismiss is the worst bug this app can ship.
+- Unit tests cover the fork's own logic only, so check alarm behavior on an emulator. A clock that
+  fails to ring or dismiss is the worst bug this app can ship.
 
 ## Ground rules
 
@@ -47,7 +47,7 @@ Each fork change is either in a fork file or marked where it touches upstream, s
 sync merges cleanly and a conflict shows at a glance whose line it is.
 
 - **New code goes in fork files**: `app/src/main/java/com/best/deskclock/fork/` (`spotify/`,
-  `homeassistant/`, `math/`, `backup/`, `settings/`), tests in
+  `homeassistant/`, `math/`, `backup/`, `settings/`, `theme/`, `stopwatch/`), tests in
   `app/src/test/java/com/best/deskclock/fork/` (run `:app:testDebugUnitTest`). Resources get a
   `fork_` prefix (`values/fork_strings_<area>.xml`, `layout/fork_*`, `xml/fork_*`,
   `drawable/fork_*`, `drawable/ic_fork_*`). Build settings and test dependencies go in
@@ -105,3 +105,7 @@ sync, read upstream's diff for these and check the fork side:
 | `settings/BackupAndRestoreManager.java` | `fork/math/AlarmMath`, `fork/settings/DeviceOnlySettings` |
 | `AndroidManifest.xml` `<application>` backup attributes, new files in app storage | `fork/backup/`, `xml/fork_backup_rules.xml`, `xml/fork_data_extraction_rules.xml` |
 | `settings/SettingsActivity.java`, `xml/settings.xml`, `layout/settings_preference_layout.xml` | `fork/homeassistant/HomeAssistantPreferenceCategory`, `HomeAssistantSettingsFragment` |
+| `base/BaseActivity.java` theme setup, `values/styles.xml` dialog styles | `fork/theme/ForkExpressive.applyTheme`, `values/fork_styles_expressive.xml` (an overlay on upstream's theme and accent colors) |
+| `DeskClock.java` FAB and toolbar setup, `layout/desk_clock.xml` | `fork/theme/ForkExpressive.styleMainScreen` (FAB shapes and colors, title style) |
+| `timer/TimerSetupView.java`, `layout/timer_setup_digits.xml`, `timer/BaseTimerItem.java` | `ForkExpressive.morphButtonsOnPress`, `waveWhileRunning` |
+| `uicomponents/StopwatchCircleView.java`, `layout*/stopwatch_fragment.xml` | `fork/stopwatch/ExpressiveStopwatchView` replaces it in the layouts: port changes to its lap logic or `update()` contract |

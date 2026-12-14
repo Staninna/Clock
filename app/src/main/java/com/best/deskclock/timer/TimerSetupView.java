@@ -195,6 +195,7 @@ public class TimerSetupView extends LinearLayout implements View.OnClickListener
 
         mBinding.timerSetupDigitsLayout.timerSetupDelete.setOnClickListener(this);
         mBinding.timerSetupDigitsLayout.timerSetupDelete.setOnLongClickListener(this);
+        com.best.deskclock.fork.theme.ForkExpressive.morphButtonsOnPress(mBinding.timerSetupDigitsLayout.getRoot()); // fork: Expressive press morph on the keypad
 
         updateTime();
         updateDeleteAndDivider();
