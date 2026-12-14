@@ -40,3 +40,68 @@ to work safely.
 - **Commit identity:** the GitHub noreply address in the repo's local git config. Before committing,
   confirm `git config --local user.email` ends in `@users.noreply.github.com`.
 - **Small, focused changes** in the app's own style and architecture.
+
+## Fork code and hooks
+
+Each fork change is either in a fork file or marked where it touches upstream, so every upstream
+sync merges cleanly and a conflict shows at a glance whose line it is.
+
+- **New code goes in fork files**: `app/src/main/java/com/best/deskclock/fork/` (`spotify/`,
+  `homeassistant/`, `math/`, `backup/`, `settings/`), tests in
+  `app/src/test/java/com/best/deskclock/fork/` (run `:app:testDebugUnitTest`). Resources get a
+  `fork_` prefix (`values/fork_strings_<area>.xml`, `layout/fork_*`, `xml/fork_*`,
+  `drawable/fork_*`, `drawable/ic_fork_*`). Build settings and test dependencies go in
+  `app/fork.gradle`. Fork files need no markers.
+- **An upstream file gets a hook, not logic.** A hook is the smallest edit that hands off to fork
+  code, usually one call. Once it needs more than a call and a condition, move the body into a fork
+  file and call that. Add a line next to upstream's where you can; a changed line conflicts sooner.
+- **Every changed upstream line carries `fork: <why>`** in the file's comment syntax (`//` in Java
+  and Gradle, `<!-- -->` in XML). A hook spanning several lines, or an XML attribute, gets the
+  comment above the block or tag.
+- **Call fork code fully qualified** (`com.best.deskclock.fork.spotify.SpotifyAlarmPlayer.stop()`),
+  so the upstream import block stays untouched.
+- **Upstream code the fork replaces stays as dead code**, such as `AlarmMathMissionController`'s
+  dialog and `AlarmMathChallenge`. Leaving it avoids modify/delete conflicts; R8 strips it.
+- **Fork strings stay out of upstream's `strings.xml`, `donottranslate.xml` and locale files.**
+- **Every hook, in one list:**
+
+      grep -rn "fork:" app/src/main app/build.gradle | grep -v "/fork/"
+
+- **In a sync conflict on a `fork:` line,** take upstream's version of the line and put the hook
+  back on top of it.
+
+### Names that stay
+
+Existing installs and backups depend on these, wherever the code moves: preference keys, the math
+keys in the backup JSON, `com.best.deskclock.ALARM_REPOST_NOTIFICATION`,
+`com.best.deskclock.action.RESTORE_FINISHED`, the `spotify-alarm://` ringtone URIs, the redirect
+URI `${applicationId}://spotify-callback`, and the columns `mathProblemCount` and
+`mathChallengeEnabled`.
+
+### Database version
+
+The fork's `DATABASE_VERSION` is upstream's plus 2, because the fork added its two columns under
+version numbers that upstream later used for its own. In a sync, keep upstream's new number in
+front of `+ MathDatabase.VERSION_OFFSET` and take upstream's new `onUpgrade` steps as they are:
+`MathDatabase.upgrade` has translated `oldVersion` to upstream's numbering before they run. Add a
+case for the new version to `MathDatabaseTest`.
+
+## Sync checklist
+
+Some upstream changes merge cleanly and still break the fork, or never show up in the app. After a
+sync, read upstream's diff for these and check the fork side:
+
+| Upstream | Fork |
+|---|---|
+| `controller/AlarmMathMissionController.java`, `alarms/AlarmMathChallenge.java`, `layout/alarm_math_challenge_dialog.xml` | `fork/math/MathMissionController` extends the first and replaces the dialog: port new behavior |
+| `dialogfragment/AlarmMathHardnessLevelDialogFragment.java`, `layout/alarm_math_hardness_level_dialog.xml`, the level keys in `PreferencesDefaultValues` | `fork/math/MathChallengeLevels`, `MathLevelButtons` (four extra levels between upstream's) |
+| `layout/alarm_edit_bottom_sheet.xml`, the third group in `AlarmEditBottomSheetFragment` | `fork/math/AlarmMathRows`, `layout/fork_alarm_edit_math_*` (rows added in code around upstream's hardness row) |
+| New code that reads `alarm.mathHardnessLevel` directly | It misses the per-alarm math switch: use `fork/math/MathSettings.isRequired` or `AlarmUtils.hasMathMission` |
+| `provider/Alarm.java` (constructors, projections, parcel, comparisons), `ClockProvider`, `ClockDatabaseHelper` | `fork/math/AlarmMath`, `MathDatabase`: a new copy or read path must carry `math` |
+| `alarms/AlarmKlaxon.java` | `fork/spotify/SpotifyAlarmRinger`: upstream's ringtone code runs inside the `playRingtone` lambda, so its early returns only leave the lambda |
+| `alarms/AlarmStateManager.java` | `fork/homeassistant/HomeAssistant`: a new way to fire, snooze, miss or dismiss needs its event |
+| `alarms/AlarmNotifications.java`, `alarms/AlarmService.java`, `controller/HandleApiCalls.java` | `fork/math/MathNotifications`, `MathApiGuard`: a new way to stop an alarm must respect the math challenge |
+| `ringtone/`, `data/RingtoneModel.java`, `utils/RingtoneUtils.java`, other places that play or preview a ringtone | `fork/spotify/SpotifyPicker`, `SpotifyUtils`: they receive `spotify-alarm://` URIs |
+| `settings/BackupAndRestoreManager.java` | `fork/math/AlarmMath`, `fork/settings/DeviceOnlySettings` |
+| `AndroidManifest.xml` `<application>` backup attributes, new files in app storage | `fork/backup/`, `xml/fork_backup_rules.xml`, `xml/fork_data_extraction_rules.xml` |
+| `settings/SettingsActivity.java`, `xml/settings.xml`, `layout/settings_preference_layout.xml` | `fork/homeassistant/HomeAssistantPreferenceCategory`, `HomeAssistantSettingsFragment` |
