@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.homeassistant;
+package com.best.deskclock.fork.homeassistant;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

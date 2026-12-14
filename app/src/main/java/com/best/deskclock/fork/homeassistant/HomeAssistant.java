@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.homeassistant;
+package com.best.deskclock.fork.homeassistant;
 
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 
@@ -102,9 +102,13 @@ public final class HomeAssistant {
      * reports a dismissal if the instance was ringing or snoozed, so the state sensor doesn't stay stuck.
      */
     public static void onAlarmInstanceRemoved(@NonNull Context context, @NonNull AlarmInstance instance) {
-        if (instance.mAlarmState == AlarmInstance.FIRED_STATE || instance.mAlarmState == AlarmInstance.SNOOZE_STATE) {
+        if (isRingingOrSnoozed(instance)) {
             onAlarmDismissed(context, instance);
         }
+    }
+
+    public static boolean isRingingOrSnoozed(@NonNull AlarmInstance instance) {
+        return instance.mAlarmState == AlarmInstance.FIRED_STATE || instance.mAlarmState == AlarmInstance.SNOOZE_STATE;
     }
 
     public static void onAlarmSnoozed(@NonNull Context context, @NonNull AlarmInstance instance,

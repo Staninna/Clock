@@ -39,7 +39,6 @@ import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.events.Events;
-import com.best.deskclock.homeassistant.HomeAssistant;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.tiles.AlarmTileService;
@@ -177,8 +176,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         }
 
         updateNextAlarmInAlarmManager(context, nextAlarm);
-
-        HomeAssistant.onNextAlarmChanged(context, nextAlarm);
+        com.best.deskclock.fork.homeassistant.HomeAssistant.onNextAlarmChanged(context, nextAlarm); // fork: next alarm sensor
 
         // Important: Do not proceed if the user is locked (direct boot mode).
         // Updating widgets may fail because credential-protected storage
@@ -406,8 +404,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Update alarm state in db
         ContentResolver contentResolver = context.getContentResolver();
-        // Re-firing an instance that already rings (e.g. after a time change) is not a new ring.
-        final boolean wasAlreadyFiring = instance.mAlarmState == AlarmInstance.FIRED_STATE;
+        final boolean wasAlreadyFiring = instance.mAlarmState == AlarmInstance.FIRED_STATE; // fork: read before the state changes, used below
         instance.mAlarmState = AlarmInstance.FIRED_STATE;
 
         // If the alarm ringtone is set to "Random", assign a random ringtone uri to the alarm.
@@ -443,9 +440,8 @@ public final class AlarmStateManager extends BroadcastReceiver {
             scheduleInstanceStateChange(context, prefs, timeout, instance, AlarmInstance.MISSED_STATE);
         }
 
-        if (!wasAlreadyFiring) {
-            HomeAssistant.onAlarmRinging(context, instance);
-        }
+        // fork: re-firing an instance that already rings (e.g. after a time change) is not a new ring
+        if (!wasAlreadyFiring) com.best.deskclock.fork.homeassistant.HomeAssistant.onAlarmRinging(context, instance);
 
         // Instance not valid anymore, so find next alarm that will fire and notify system
         updateNextAlarm(context);
@@ -492,8 +488,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         instance.setAlarmTime(newAlarmTime);
         instance.mAlarmState = AlarmInstance.SNOOZE_STATE;
         instance.updateInstance(context.getContentResolver());
-
-        HomeAssistant.onAlarmSnoozed(context, instance, instance.getAlarmTime());
+        com.best.deskclock.fork.homeassistant.HomeAssistant.onAlarmSnoozed(context, instance, instance.getAlarmTime()); // fork: alarm event
 
         if (instance.mAlarmId != null) {
             AlarmVisualCache.cacheSnoozedAlarm(instance.mAlarmId, instance);
@@ -578,8 +573,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         // Update alarm state
         instance.mAlarmState = AlarmInstance.MISSED_STATE;
         instance.updateInstance(contentResolver);
-
-        HomeAssistant.onAlarmMissed(context, instance);
+        com.best.deskclock.fork.homeassistant.HomeAssistant.onAlarmMissed(context, instance); // fork: alarm event
 
         // Setup instance notification and scheduling timers
         AlarmNotifications.showMissedNotification(context, instance, SettingsDAO.getLanguageCode(prefs));
@@ -686,8 +680,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
                                                      @NonNull AlarmInstance instance, boolean showToast) {
 
         final boolean wasPreDismissed = instance.mAlarmState == AlarmInstance.PREDISMISSED_STATE;
-        final boolean wasRingingOrSnoozed = instance.mAlarmState == AlarmInstance.FIRED_STATE
-            || instance.mAlarmState == AlarmInstance.SNOOZE_STATE;
+        final boolean wasRingingOrSnoozed = com.best.deskclock.fork.homeassistant.HomeAssistant.isRingingOrSnoozed(instance); // fork: read before the state changes, used below
         LogUtils.i("Deleting instance " + instance.mId
             + (wasPreDismissed ? " without updating parent alarm." : " and updating parent alarm."));
 
@@ -726,10 +719,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
 
         // Delete instance as it is not needed anymore
         AlarmInstance.deleteInstance(contentResolver, instance.mId);
-
-        if (wasRingingOrSnoozed) {
-            HomeAssistant.onAlarmDismissed(context, instance);
-        }
+        if (wasRingingOrSnoozed) com.best.deskclock.fork.homeassistant.HomeAssistant.onAlarmDismissed(context, instance); // fork: alarm event
 
         if (instance.mAlarmId != null && !wasPreDismissed) {
             AlarmInstance nextInstance = AlarmInstance.getNextActiveInstanceByAlarmId(contentResolver, instance.mAlarmId);
@@ -930,7 +920,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
         List<AlarmInstance> instances = AlarmInstance.getInstancesByAlarmId(cr, alarmId);
 
         for (AlarmInstance instance : instances) {
-            HomeAssistant.onAlarmInstanceRemoved(context, instance);
+            com.best.deskclock.fork.homeassistant.HomeAssistant.onAlarmInstanceRemoved(context, instance); // fork: alarm event
             unregisterInstance(context, prefs, instance);
             AlarmInstance.deleteInstance(context.getContentResolver(), instance.mId);
         }

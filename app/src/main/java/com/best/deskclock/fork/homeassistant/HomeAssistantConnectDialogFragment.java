@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.homeassistant;
+package com.best.deskclock.fork.homeassistant;
 
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 
@@ -31,7 +31,7 @@ import androidx.fragment.app.FragmentManager;
 
 import com.best.deskclock.R;
 import com.best.deskclock.data.SettingsDAO;
-import com.best.deskclock.databinding.HomeAssistantConnectDialogBinding;
+import com.best.deskclock.databinding.ForkHomeAssistantConnectDialogBinding;
 import com.best.deskclock.uicomponents.CustomDialog;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
@@ -54,7 +54,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
     private static final String STATE_URL = "state_url";
     private static final String STATE_TOKEN = "state_token";
 
-    private HomeAssistantConnectDialogBinding mBinding;
+    private ForkHomeAssistantConnectDialogBinding mBinding;
     private Button mConnectButton;
     private HomeAssistantDiscovery mDiscovery;
     private boolean mBusy;
@@ -99,7 +99,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
         final SharedPreferences prefs = getDefaultSharedPreferences(requireContext());
         final Typeface typeface = ThemeUtils.loadFont(SettingsDAO.getGeneralFont(prefs));
 
-        mBinding = HomeAssistantConnectDialogBinding.inflate(getLayoutInflater());
+        mBinding = ForkHomeAssistantConnectDialogBinding.inflate(getLayoutInflater());
         mBinding.textInputLayoutUrl.setTypeface(typeface);
         mBinding.editUrl.setTypeface(typeface);
         mBinding.textInputLayoutToken.setTypeface(typeface);
@@ -131,11 +131,11 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
         return CustomDialog.create(
             requireContext(),
             null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_home_automation),
-            getString(R.string.ha_connect_title),
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_fork_home_automation),
+            getString(R.string.fork_ha_connect_title),
             null,
             mBinding.getRoot(),
-            getString(R.string.ha_connect_button),
+            getString(R.string.fork_ha_connect_button),
             null,
             getString(android.R.string.cancel),
             null,
@@ -180,7 +180,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
             mDiscovery.stop();
         }
 
-        showStatus(true, getString(R.string.ha_discovering), false);
+        showStatus(true, getString(R.string.fork_ha_discovering), false);
         mDiscovery = new HomeAssistantDiscovery(requireContext());
         mDiscovery.start(servers -> {
             if (mBinding == null) {
@@ -190,7 +190,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
             if (servers.isEmpty()) {
                 // Discovery only helps: when it finds nothing, quietly let the user type.
                 if (TextUtils.isEmpty(textOf(mBinding.editUrl.getText()))) {
-                    showStatus(false, getString(R.string.ha_discover_none), false);
+                    showStatus(false, getString(R.string.fork_ha_discover_none), false);
                 } else {
                     hideStatus();
                 }
@@ -210,7 +210,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
         }
 
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.ha_discover_choose)
+            .setTitle(R.string.fork_ha_discover_choose)
             .setItems(names, (d, which) -> useDiscovered(servers.get(which)))
             .show();
     }
@@ -221,14 +221,14 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
         }
 
         mBinding.editUrl.setText(server.url());
-        showStatus(false, getString(R.string.ha_discover_found, server.name()), false);
+        showStatus(false, getString(R.string.fork_ha_discover_found, server.name()), false);
         mBinding.editToken.requestFocus();
     }
 
     private void openTokenPage() {
         String url = HomeAssistantClient.normalizeUrl(textOf(mBinding.editUrl.getText()));
         if (url.isEmpty()) {
-            mBinding.textInputLayoutUrl.setError(getString(R.string.ha_url_needed_for_token));
+            mBinding.textInputLayoutUrl.setError(getString(R.string.fork_ha_url_needed_for_token));
             return;
         }
 
@@ -236,7 +236,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url + "/profile/security"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (ActivityNotFoundException e) {
-            showStatus(false, getString(R.string.ha_no_browser), true);
+            showStatus(false, getString(R.string.fork_ha_no_browser), true);
         }
     }
 
@@ -255,8 +255,8 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
 
             String url = HomeAssistantClient.normalizeUrl(textOf(mBinding.editUrl.getText()));
             mBinding.textInputLayoutUrl.setHelperText(getString(HomeAssistantClient.isInsecurePublicUrl(url)
-                ? R.string.ha_url_not_secure
-                : R.string.ha_url_helper));
+                ? R.string.fork_ha_url_not_secure
+                : R.string.fork_ha_url_helper));
         }
     }
 
@@ -275,7 +275,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
 
         mBusy = true;
         updateButtons();
-        showStatus(true, getString(R.string.ha_connecting), false);
+        showStatus(true, getString(R.string.fork_ha_connecting), false);
 
         HomeAssistant.connect(requireContext(), url, token, new HomeAssistant.ConnectCallback() {
             @Override
@@ -310,18 +310,18 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
     @StringRes
     public static int errorMessage(@NonNull HomeAssistantClient.Failure failure) {
         return switch (failure) {
-            case INVALID_URL -> R.string.ha_error_invalid_url;
-            case NOT_CONNECTED -> R.string.ha_error_not_connected;
-            case HOST_NOT_FOUND -> R.string.ha_error_host_not_found;
-            case CONNECTION_REFUSED -> R.string.ha_error_refused;
-            case TIMEOUT -> R.string.ha_error_timeout;
-            case SSL -> R.string.ha_error_ssl;
-            case UNAUTHORIZED -> R.string.ha_error_unauthorized;
-            case NOT_HOME_ASSISTANT -> R.string.ha_error_not_home_assistant;
-            case MOBILE_APP_MISSING -> R.string.ha_error_mobile_app;
-            case WEBHOOK_GONE -> R.string.ha_error_webhook_gone;
-            case SERVER_ERROR -> R.string.ha_error_server;
-            case NETWORK -> R.string.ha_error_network;
+            case INVALID_URL -> R.string.fork_ha_error_invalid_url;
+            case NOT_CONNECTED -> R.string.fork_ha_error_not_connected;
+            case HOST_NOT_FOUND -> R.string.fork_ha_error_host_not_found;
+            case CONNECTION_REFUSED -> R.string.fork_ha_error_refused;
+            case TIMEOUT -> R.string.fork_ha_error_timeout;
+            case SSL -> R.string.fork_ha_error_ssl;
+            case UNAUTHORIZED -> R.string.fork_ha_error_unauthorized;
+            case NOT_HOME_ASSISTANT -> R.string.fork_ha_error_not_home_assistant;
+            case MOBILE_APP_MISSING -> R.string.fork_ha_error_mobile_app;
+            case WEBHOOK_GONE -> R.string.fork_ha_error_webhook_gone;
+            case SERVER_ERROR -> R.string.fork_ha_error_server;
+            case NETWORK -> R.string.fork_ha_error_network;
         };
     }
 

@@ -22,15 +22,15 @@
             android:layout_height="wrap_content"
             app:endIconMode="custom"
             app:endIconDrawable="@drawable/ic_search"
-            app:endIconContentDescription="@string/ha_discover"
+            app:endIconContentDescription="@string/fork_ha_discover"
             app:helperTextEnabled="true"
-            app:helperText="@string/ha_url_helper">
+            app:helperText="@string/fork_ha_url_helper">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edit_url"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="@string/ha_url_hint"
+                android:hint="@string/fork_ha_url_hint"
                 android:inputType="textUri"
                 android:imeOptions="actionNext"
                 tools:ignore="TextContrastCheck" />
@@ -44,13 +44,13 @@
             android:paddingTop="16dp"
             app:endIconMode="password_toggle"
             app:helperTextEnabled="true"
-            app:helperText="@string/ha_token_helper">
+            app:helperText="@string/fork_ha_token_helper">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/edit_token"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="@string/ha_token_hint"
+                android:hint="@string/fork_ha_token_hint"
                 android:inputType="textPassword"
                 android:imeOptions="actionDone"
                 android:fontFamily="monospace"
@@ -69,7 +69,7 @@
             android:background="?attr/selectableItemBackground"
             android:drawableEnd="@drawable/ic_open_in_new"
             android:drawablePadding="20dp"
-            android:text="@string/ha_create_token"
+            android:text="@string/fork_ha_create_token"
             android:textSize="16sp" />
 
         <LinearLayout

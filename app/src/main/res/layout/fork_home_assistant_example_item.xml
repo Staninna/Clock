@@ -27,7 +27,7 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/ha_examples_copy" />
+            android:text="@string/fork_ha_examples_copy" />
 
     </LinearLayout>
 
@@ -35,7 +35,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:background="@drawable/bg_ha_code"
+        android:background="@drawable/fork_ha_code_background"
         android:padding="12dp">
 
         <TextView

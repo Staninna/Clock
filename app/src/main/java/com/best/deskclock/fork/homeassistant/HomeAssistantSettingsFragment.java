@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.homeassistant;
+package com.best.deskclock.fork.homeassistant;
 
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_CONNECTION;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_DEVICE_NAME;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_DISCONNECT;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_ENABLED;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_EXAMPLES;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_SHARE_ALARM_EVENTS;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_SHARE_LABELS;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_SHARE_NEXT_ALARM;
-import static com.best.deskclock.homeassistant.HomeAssistantSettings.KEY_HA_TEST_EVENT;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_CONNECTION;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_DEVICE_NAME;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_DISCONNECT;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_ENABLED;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_EXAMPLES;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_SHARE_ALARM_EVENTS;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_SHARE_LABELS;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_SHARE_NEXT_ALARM;
+import static com.best.deskclock.fork.homeassistant.HomeAssistantSettings.KEY_HA_TEST_EVENT;
 
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -71,14 +71,14 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
 
     @Override
     protected String getFragmentTitle() {
-        return getString(R.string.ha_settings_title);
+        return getString(R.string.fork_ha_settings_title);
     }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        addPreferencesFromResource(R.xml.settings_home_assistant);
+        addPreferencesFromResource(R.xml.fork_settings_home_assistant);
 
         mConnectionPref = findPreference(KEY_HA_CONNECTION);
         mEnabledPref = findPreference(KEY_HA_ENABLED);
@@ -105,7 +105,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
                 mEnabledPref.setChecked(true);
                 refresh();
                 CustomToast.showLong(requireContext(), getAccentStyle(), getGeneralTypeface(),
-                    getString(R.string.ha_connected_toast, bundle.getString(HomeAssistantConnectDialogFragment.RESULT_SERVER_NAME, "")));
+                    getString(R.string.fork_ha_connected_toast, bundle.getString(HomeAssistantConnectDialogFragment.RESULT_SERVER_NAME, "")));
             });
 
         refresh();
@@ -177,15 +177,15 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         final boolean connected = HomeAssistantSettings.isConnected(prefs);
 
         if (connected) {
-            mConnectionPref.setTitle(getString(R.string.ha_connected_title, HomeAssistantSettings.getServerName(prefs)));
+            mConnectionPref.setTitle(getString(R.string.fork_ha_connected_title, HomeAssistantSettings.getServerName(prefs)));
 
             String status;
             String error = HomeAssistantSettings.getLastError(prefs);
             long lastSync = HomeAssistantSettings.getLastSync(prefs);
             if (!TextUtils.isEmpty(error)) {
-                status = getString(R.string.ha_status_error, getString(errorMessageFor(error)));
+                status = getString(R.string.fork_ha_status_error, getString(errorMessageFor(error)));
             } else if (lastSync > 0) {
-                status = getString(R.string.ha_status_ok, formatTime(lastSync));
+                status = getString(R.string.fork_ha_status_ok, formatTime(lastSync));
             } else {
                 status = "";
             }
@@ -193,13 +193,13 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
             String url = HomeAssistantSettings.getUrl(prefs);
             mConnectionPref.setSummary(TextUtils.isEmpty(status) ? url : url + "\n" + status);
         } else {
-            mConnectionPref.setTitle(R.string.ha_not_connected_title);
-            mConnectionPref.setSummary(R.string.ha_not_connected_summary);
+            mConnectionPref.setTitle(R.string.fork_ha_not_connected_title);
+            mConnectionPref.setSummary(R.string.fork_ha_not_connected_summary);
         }
 
         final String prefix = HomeAssistantSettings.getEntityPrefix(prefs);
-        mShareNextAlarmPref.setSummary(getString(R.string.ha_share_next_alarm_summary, "sensor." + prefix + "_next_alarm"));
-        mShareEventsPref.setSummary(getString(R.string.ha_share_alarm_events_summary,
+        mShareNextAlarmPref.setSummary(getString(R.string.fork_ha_share_next_alarm_summary, "sensor." + prefix + "_next_alarm"));
+        mShareEventsPref.setSummary(getString(R.string.fork_ha_share_alarm_events_summary,
             HomeAssistant.EVENT_TYPE, "sensor." + prefix + "_alarm_state"));
         mDeviceNamePref.setSummary(HomeAssistantSettings.getDeviceName(prefs));
 
@@ -210,7 +210,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         try {
             return HomeAssistantConnectDialogFragment.errorMessage(HomeAssistantClient.Failure.valueOf(failureName));
         } catch (IllegalArgumentException e) {
-            return R.string.ha_error_network;
+            return R.string.fork_ha_error_network;
         }
     }
 
@@ -232,7 +232,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
 
             if (error == null) {
                 CustomToast.showLong(requireContext(), getAccentStyle(), getGeneralTypeface(),
-                    getString(R.string.ha_test_event_sent, HomeAssistant.EVENT_TYPE));
+                    getString(R.string.fork_ha_test_event_sent, HomeAssistant.EVENT_TYPE));
             } else {
                 CustomToast.showLong(requireContext(), getAccentStyle(), getGeneralTypeface(),
                     getString(HomeAssistantConnectDialogFragment.errorMessage(error.failure)));
@@ -253,7 +253,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         edit.setSingleLine(true);
         edit.setTypeface(typeface);
         layout.addView(edit);
-        layout.setHelperText(getString(R.string.ha_device_name_helper));
+        layout.setHelperText(getString(R.string.fork_ha_device_name_helper));
         layout.setTypeface(typeface);
 
         FrameLayout container = new FrameLayout(requireContext());
@@ -264,8 +264,8 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         mActiveDialog = CustomDialog.create(
             requireContext(),
             null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_home_automation),
-            getString(R.string.ha_device_name_title),
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_fork_home_automation),
+            getString(R.string.fork_ha_device_name_title),
             null,
             container,
             getString(android.R.string.ok),
@@ -293,7 +293,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         final Typeface typeface = getGeneralTypeface();
         final LayoutInflater inflater = LayoutInflater.from(requireContext());
 
-        View view = inflater.inflate(R.layout.home_assistant_examples_dialog, null);
+        View view = inflater.inflate(R.layout.fork_home_assistant_examples_dialog, null);
         LinearLayout container = view.findViewById(R.id.examples_container);
         TextView intro = view.findViewById(R.id.examples_intro);
         intro.setTypeface(typeface);
@@ -301,7 +301,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         for (HomeAssistantExamples.Example example
             : HomeAssistantExamples.automations(requireContext(), HomeAssistantSettings.getEntityPrefix(prefs))) {
 
-            View item = inflater.inflate(R.layout.home_assistant_example_item, container, false);
+            View item = inflater.inflate(R.layout.fork_home_assistant_example_item, container, false);
             TextView title = item.findViewById(R.id.example_title);
             TextView code = item.findViewById(R.id.example_code);
             Button copy = item.findViewById(R.id.example_copy);
@@ -313,7 +313,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
             copy.setOnClickListener(v -> {
                 ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
                 clipboard.setPrimaryClip(ClipData.newPlainText(example.title(), example.yaml()));
-                CustomToast.show(requireContext(), getAccentStyle(), typeface, R.string.ha_examples_copied);
+                CustomToast.show(requireContext(), getAccentStyle(), typeface, R.string.fork_ha_examples_copied);
             });
 
             container.addView(item);
@@ -322,13 +322,13 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         mActiveDialog = CustomDialog.create(
             requireContext(),
             null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_home_automation),
-            getString(R.string.ha_examples_title),
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_fork_home_automation),
+            getString(R.string.fork_ha_examples_title),
             null,
             view,
-            getString(R.string.ha_examples_open),
+            getString(R.string.fork_ha_examples_open),
             (d, w) -> openInHomeAssistant("/config/automation/edit/new"),
-            getString(R.string.ha_examples_close),
+            getString(R.string.fork_ha_examples_close),
             null,
             null,
             null,
@@ -347,7 +347,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url + path)));
         } catch (ActivityNotFoundException e) {
-            CustomToast.show(requireContext(), getAccentStyle(), getGeneralTypeface(), R.string.ha_no_browser);
+            CustomToast.show(requireContext(), getAccentStyle(), getGeneralTypeface(), R.string.fork_ha_no_browser);
         }
     }
 
@@ -355,11 +355,11 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         mActiveDialog = CustomDialog.create(
             requireContext(),
             null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_home_automation),
-            getString(R.string.ha_disconnect_title),
-            getString(R.string.ha_disconnect_message, HomeAssistantSettings.getServerName(getPrefs())),
+            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_fork_home_automation),
+            getString(R.string.fork_ha_disconnect_title),
+            getString(R.string.fork_ha_disconnect_message, HomeAssistantSettings.getServerName(getPrefs())),
             null,
-            getString(R.string.ha_disconnect_confirm),
+            getString(R.string.fork_ha_disconnect_confirm),
             (d, w) -> {
                 HomeAssistantSettings.disconnect(getPrefs());
                 mEnabledPref.setChecked(false);

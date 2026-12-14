@@ -5,7 +5,7 @@ package com.best.deskclock.settings;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.best.deskclock.homeassistant.HomeAssistantSettings;
+import com.best.deskclock.fork.homeassistant.HomeAssistantSettings;
 import com.best.deskclock.fork.spotify.SpotifyAccount;
 import com.best.deskclock.fork.spotify.SpotifyAlarmPlayer;
 

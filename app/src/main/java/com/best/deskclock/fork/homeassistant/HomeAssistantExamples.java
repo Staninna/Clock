@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.homeassistant;
+package com.best.deskclock.fork.homeassistant;
 
 import android.content.Context;
 
@@ -32,7 +32,7 @@ public final class HomeAssistantExamples {
         String deviceName = yamlString(HomeAssistantSettings.getDeviceName(
             DeskClockApplication.getDefaultSharedPreferences(context)));
 
-        Example sunrise = new Example(context.getString(R.string.ha_example_sunrise),
+        Example sunrise = new Example(context.getString(R.string.fork_ha_example_sunrise),
             "alias: Sunrise before my alarm\n"
                 + "triggers:\n"
                 + "  - trigger: time\n"
@@ -47,7 +47,7 @@ public final class HomeAssistantExamples {
                 + "      brightness_pct: 100\n"
                 + "      transition: 1200\n");
 
-        Example morning = new Example(context.getString(R.string.ha_example_dismissed),
+        Example morning = new Example(context.getString(R.string.fork_ha_example_dismissed),
             "alias: Good morning routine\n"
                 + "triggers:\n"
                 + "  - trigger: event\n"
@@ -60,7 +60,7 @@ public final class HomeAssistantExamples {
                 + "    target:\n"
                 + "      entity_id: switch.coffee_machine\n");
 
-        Example snooze = new Example(context.getString(R.string.ha_example_snoozed),
+        Example snooze = new Example(context.getString(R.string.fork_ha_example_snoozed),
             "alias: Lights up a bit when snoozing\n"
                 + "triggers:\n"
                 + "  - trigger: event\n"
