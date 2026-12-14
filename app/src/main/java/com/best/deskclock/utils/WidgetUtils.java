@@ -28,6 +28,7 @@ import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
+import android.text.format.DateUtils;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -404,7 +405,7 @@ public class WidgetUtils {
             targetMidnight.set(Calendar.MILLISECOND, 0);
 
             long diffInMillis = targetMidnight.getTimeInMillis() - todayMidnight.getTimeInMillis();
-            long diffInDays = Math.round((double) diffInMillis / (24 * 60 * 60 * 1000));
+            long diffInDays = Math.round((double) diffInMillis / DateUtils.DAY_IN_MILLIS);
 
             if (diffInDays >= 6) {
                 // Returns: "Sat, Oct 28
@@ -442,7 +443,7 @@ public class WidgetUtils {
         calendar.set(Calendar.SECOND, 0);
         calendar.set(Calendar.MILLISECOND, 0);
 
-        if (calendar.getTimeInMillis() <= System.currentTimeMillis()) {
+        if (calendar.getTimeInMillis() <= Utils.currentTimeMillis()) {
             calendar.add(Calendar.DAY_OF_YEAR, 1);
         }
 
@@ -508,7 +509,7 @@ public class WidgetUtils {
      */
     public static void scheduleWidgetUpdate(@NonNull Context context, @NonNull Class<?> widgetProviderClass) {
         AppExecutors.getMainThread().postDelayed(() ->
-            updateWidget(context, widgetProviderClass), 600);
+            updateWidget(context, widgetProviderClass), Utils.UI_SETTLE_LONG_DELAY_MS);
     }
 
     /**

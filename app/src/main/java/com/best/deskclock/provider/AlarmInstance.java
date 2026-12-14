@@ -24,6 +24,7 @@ import android.database.Cursor;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.text.TextUtils;
+import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -31,6 +32,7 @@ import androidx.annotation.Nullable;
 import com.best.deskclock.R;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
+import com.best.deskclock.utils.Utils;
 
 import java.util.Calendar;
 import java.util.LinkedList;
@@ -395,7 +397,7 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         final String[] args = {targetLabel};
         List<AlarmInstance> instances = getInstances(contentResolver, selection, args);
 
-        long now = System.currentTimeMillis();
+        long now = Utils.currentTimeMillis();
         AlarmInstance next = null;
 
         for (AlarmInstance instance : instances) {
@@ -576,7 +578,7 @@ public final class AlarmInstance implements ClockContract.InstancesColumns {
         if (mAutoSilenceDuration == TIMEOUT_END_OF_RINGTONE) {
             // Alarm silence has been set to "At the end of the ringtone"
             // or "Dismiss alarm when ringtone ends" has been ticked in the alarm editing panel
-            durationSeconds = RingtoneUtils.getRingtoneDuration(context, mRingtone) / 1000;
+            durationSeconds = (int) (RingtoneUtils.getRingtoneDuration(context, mRingtone) / DateUtils.SECOND_IN_MILLIS);
         } else {
             durationSeconds = mAutoSilenceDuration;
         }

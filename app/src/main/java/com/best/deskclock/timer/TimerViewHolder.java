@@ -8,7 +8,7 @@ package com.best.deskclock.timer;
 
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.os.SystemClock;
+import android.text.format.DateUtils;
 import android.view.View;
 import android.widget.TextView;
 
@@ -21,6 +21,7 @@ import com.best.deskclock.data.Timer;
 import com.best.deskclock.databinding.TimerItemBinding;
 import com.best.deskclock.databinding.TimerItemCompactBinding;
 import com.best.deskclock.uidata.UiConfig;
+import com.best.deskclock.utils.AnimatorUtils;
 import com.best.deskclock.utils.Utils;
 import com.google.android.material.button.MaterialButton;
 
@@ -83,7 +84,7 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
         }
 
         itemView.setOnClickListener(v -> {
-            long currentTime = SystemClock.elapsedRealtime();
+            long currentTime = Utils.elapsedRealtime();
             if (currentTime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
                 mLastClickTime = currentTime;
                 timerClickHandler.displayBottomSheetDialog(getTimer());
@@ -234,12 +235,12 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
             long delay;
 
             if (timer.isPaused() || timer.isExpired() || timer.isMissed()) {
-                delay = 500;
+                delay = AnimatorUtils.BLINK_INTERVAL_MS;
             } else {
                 long remainingTime = timer.getRemainingTime();
-                delay = remainingTime % 1000;
+                delay = remainingTime % DateUtils.SECOND_IN_MILLIS;
                 if (delay == 0) {
-                    delay = 1000;
+                    delay = DateUtils.SECOND_IN_MILLIS;
                 }
             }
 

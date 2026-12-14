@@ -52,6 +52,7 @@ public class CustomSliderPreference extends Preference {
     private static final int MIN_ANALOG_CLOCK_SIZE_VALUE = 1;
     private static final int MIN_FAB_SIZE_VALUE = 40;
     private static final int MIN_CITY_TEXT_VALUE = 10;
+    private static final int MIN_SLIDE_ZONE_HEIGHT = 60;
 
     // The max values below correspond to the max values defined in the preferences XML files.
     private static final int MAX_BRIGHTNESS_VALUE = 100;
@@ -65,21 +66,20 @@ public class CustomSliderPreference extends Preference {
     private static final int MAX_FONT_SIZE_VALUE = 200;
     private static final int MAX_FAB_SIZE_VALUE = 80;
     private static final int MAX_CITY_TEXT_VALUE = 30;
+    private static final int MAX_SLIDE_ZONE_HEIGHT = 120;
 
     private SettingsPreferenceSliderLayoutBinding mBinding;
     private final SharedPreferences mPrefs;
     private final Typeface mBoldTypeface;
-
     private final Handler mRingtoneHandler = new Handler(Looper.getMainLooper());
     private Runnable mRingtoneStopRunnable;
-    private final boolean mIsAdvancedAudioPlaybackEnabled;
+
     private boolean mIsPreviewPlaying = false;
 
     public CustomSliderPreference(@NonNull Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
 
         mPrefs = getDefaultSharedPreferences(context);
-        mIsAdvancedAudioPlaybackEnabled = SettingsDAO.isAdvancedAudioPlaybackEnabled(mPrefs);
         mBoldTypeface = ThemeUtils.boldTypeface(SettingsDAO.getGeneralFont(mPrefs));
     }
 
@@ -190,6 +190,9 @@ public class CustomSliderPreference extends Preference {
             || isAlarmBlurIntensityPreference()) {
             min = DEFAULT_BLUR_INTENSITY;
             max = MAX_BLUR_INTENSITY_VALUE;
+        } else if (isSlideZoneHeightPreference()) {
+            min = MIN_SLIDE_ZONE_HEIGHT;
+            max = MAX_SLIDE_ZONE_HEIGHT;
         } else if (isExternalAudioDeviceVolumePreference()) {
             min = MIN_EXTERNAL_AUDIO_DEVICE_VOLUME;
             max = MAX_EXTERNAL_AUDIO_DEVICE_VOLUME;
@@ -282,6 +285,9 @@ public class CustomSliderPreference extends Preference {
             || isAlarmBlurIntensityPreference()) {
             mBinding.sliderMinusIcon.setImageDrawable(AppCompatResources.getDrawable(getContext(), R.drawable.ic_blur_decrease));
             mBinding.sliderPlusIcon.setImageDrawable(AppCompatResources.getDrawable(getContext(), R.drawable.ic_blur_increase));
+        } else if (isSlideZoneHeightPreference()) {
+            mBinding.sliderMinusIcon.setImageDrawable(AppCompatResources.getDrawable(getContext(), R.drawable.ic_height_decrease));
+            mBinding.sliderPlusIcon.setImageDrawable(AppCompatResources.getDrawable(getContext(), R.drawable.ic_height_increase));
         } else if (isExternalAudioDeviceVolumePreference()) {
             mBinding.sliderMinusIcon.setImageDrawable(AppCompatResources.getDrawable(getContext(), R.drawable.ic_volume_down));
             mBinding.sliderPlusIcon.setImageDrawable(AppCompatResources.getDrawable(getContext(), R.drawable.ic_volume_up));
@@ -426,6 +432,8 @@ public class CustomSliderPreference extends Preference {
             || isTimerBlurIntensityPreference()
             || isAlarmBlurIntensityPreference()) {
             return DEFAULT_BLUR_INTENSITY;
+        } else if (isSlideZoneHeightPreference()) {
+            return DEFAULT_SLIDE_ZONE_HEIGHT;
         } else if (isExternalAudioDeviceVolumePreference()) {
             return DEFAULT_EXTERNAL_AUDIO_DEVICE_VOLUME;
         } else if (isAnalogClockSizePreference()
@@ -475,6 +483,7 @@ public class CustomSliderPreference extends Preference {
             && !isAlarmTitleFontSizePreference()
             && !isAlarmShadowOffsetPreference()
             && !isAlarmBlurIntensityPreference()
+            && !isSlideZoneHeightPreference()
             && !isExternalAudioDeviceVolumePreference()
             && !isAnalogClockSizePreference()
             && !isCityAnalogClockSizePreference()
@@ -670,6 +679,14 @@ public class CustomSliderPreference extends Preference {
     }
 
     /**
+     * @return {@code true} if the current preference is related to the slide zone height on the triggered alarm view.
+     * {@code false} otherwise.
+     */
+    private boolean isSlideZoneHeightPreference() {
+        return getKey().equals(KEY_SLIDE_ZONE_HEIGHT);
+    }
+
+    /**
      * @return {@code true} if the current preference is related to volume when an external audio device is connected.
      * {@code false} otherwise.
      */
@@ -705,7 +722,7 @@ public class CustomSliderPreference extends Preference {
         );
 
         RingtonePreviewKlaxon.Config klaxonConfig = new RingtonePreviewKlaxon.Config(
-            mIsAdvancedAudioPlaybackEnabled,
+            SettingsDAO.isAdvancedAudioPlaybackEnabled(mPrefs),
             playerConfig
         );
 
@@ -731,7 +748,7 @@ public class CustomSliderPreference extends Preference {
             mRingtoneHandler.removeCallbacks(mRingtoneStopRunnable);
         }
 
-        RingtonePreviewKlaxon.stop(mIsAdvancedAudioPlaybackEnabled);
+        RingtonePreviewKlaxon.stop(SettingsDAO.isAdvancedAudioPlaybackEnabled(mPrefs));
 
         mIsPreviewPlaying = false;
     }

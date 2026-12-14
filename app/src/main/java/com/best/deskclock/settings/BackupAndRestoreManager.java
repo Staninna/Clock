@@ -487,7 +487,7 @@ public class BackupAndRestoreManager {
 
         AudioManager audioManager = context.getApplicationContext().getSystemService(AudioManager.class);
 
-        long id = alarmObject.optLong("id", System.currentTimeMillis());
+        long id = alarmObject.optLong("id", Utils.currentTimeMillis());
         boolean enabled = alarmObject.optBoolean("enabled", true);
         int hour = alarmObject.optInt("hour", 8);
         int minutes = alarmObject.optInt("minutes", 30);
@@ -519,6 +519,8 @@ public class BackupAndRestoreManager {
         String taskUrl = alarmObject.optString("taskUrl", "");
         boolean disableDND = alarmObject.optBoolean("disableDND", false);
 
+        TimeZone tz = TextUtils.isEmpty(timeZone) ? TimeZone.getDefault() : TimeZone.getTimeZone(timeZone);
+
         if (catIdsArray != null && catIdsArray.length() > 0) {
             List<Long> mappedIds = new ArrayList<>();
 
@@ -547,7 +549,7 @@ public class BackupAndRestoreManager {
         }
 
         // If the pause is in the past during a restore, remove it.
-        if (pauseEndDate > 0 && AlarmUtils.isPauseExpired(pauseEndDate)) {
+        if (pauseEndDate > 0 && AlarmUtils.isPauseExpired(pauseEndDate, tz)) {
             pauseStartDate = 0;
             pauseEndDate = 0;
         }
@@ -576,7 +578,6 @@ public class BackupAndRestoreManager {
             month = alarmObject.getInt("month");
             day = alarmObject.getInt("day");
         } else {
-            TimeZone tz = TextUtils.isEmpty(timeZone) ? TimeZone.getDefault() : TimeZone.getTimeZone(timeZone);
             Calendar calendar = Calendar.getInstance(tz);
             year = calendar.get(Calendar.YEAR);
             month = calendar.get(Calendar.MONTH);

@@ -8,12 +8,15 @@ package com.best.deskclock.alarms;
 
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
+import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_LOCK_ICON;
+import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_SYNC_ALARM_ICON;
+import static com.best.deskclock.settings.PreferencesDefaultValues.VISIBLE_TIME_ZONE_ICON;
 
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.os.SystemClock;
+import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -27,6 +30,7 @@ import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.uidata.UiConfig;
 import com.best.deskclock.utils.AlarmUtils;
+import com.best.deskclock.utils.AnimatorUtils;
 import com.best.deskclock.utils.FormattedTextUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.ThemeUtils;
@@ -43,7 +47,6 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
     public static final float CLOCK_ENABLED_ALPHA = 1f;
     public static final float CLOCK_DISABLED_ALPHA = 0.6f;
-    public static final int ALPHA_ANIMATION_DURATION = 300;
     private static long mLastClickTime = 0;
 
 
@@ -68,20 +71,20 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         UiConfig.Haptics haptics = mAdapter.getHaptics();
 
         itemView.setOnClickListener(v -> {
-            long currentTime = SystemClock.elapsedRealtime();
+            long elapsedRealtime = Utils.elapsedRealtime();
 
-            if (currentTime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
-                mLastClickTime = currentTime;
+            if (elapsedRealtime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
+                mLastClickTime = elapsedRealtime;
                 mItemHolder.getAlarmTimeClickHandler().displayBottomSheetDialog(mItemHolder.item, false);
             }
         });
 
         // Clock handler
         mBinding.digitalClock.setOnClickListener(v -> {
-            long currentTime = SystemClock.elapsedRealtime();
+            long elapsedRealtime = Utils.elapsedRealtime();
 
-            if (currentTime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
-                mLastClickTime = currentTime;
+            if (elapsedRealtime - mLastClickTime >= Utils.MIN_CLICK_INTERVAL) {
+                mLastClickTime = elapsedRealtime;
                 mItemHolder.getAlarmTimeClickHandler().onClockClicked(mItemHolder.item);
             }
         });
@@ -91,9 +94,17 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             return true;
         });
 
+        // Sync icon handler
+        mBinding.syncIcon.setOnClickListener(v ->
+            mItemHolder.getAlarmTimeClickHandler().onIconClicked(mBinding.syncIcon, screen.metrics()));
+
         // Globe icon handler
         mBinding.globeIcon.setOnClickListener(v ->
             mItemHolder.getAlarmTimeClickHandler().onGlobeClicked(mItemHolder.item, mBinding.globeIcon, screen.metrics()));
+
+        // Lock icon handler
+        mBinding.lockIcon.setOnClickListener(v ->
+            mItemHolder.getAlarmTimeClickHandler().onIconClicked(mBinding.lockIcon, screen.metrics()));
 
         // Preemptive dismiss button handler
         mBinding.preemptiveDismissButton.setBackground(ThemeUtils.pillRippleDrawable(mContext, screen.metrics(), Color.TRANSPARENT));
@@ -128,8 +139,9 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         bindExpressiveCardBackground();
         bindAlarmLabel(mContext, alarm);
         bindClock(alarm);
-        bindLockAlarm(alarm);
+        bindSyncIcon(alarm);
         bindGlobeIcon(alarm);
+        bindLockAlarm(alarm);
         bindOnOffSwitch(alarm);
         bindRepeatText(alarm, alarmInstance);
         bindUpcomingDate(alarm, alarmInstance);
@@ -228,19 +240,30 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         mBinding.digitalClock.setTime(alarm.hour, alarm.minutes);
     }
 
-    private void bindLockAlarm(@NonNull Alarm alarm) {
-        mBinding.lockIcon.setVisibility(alarm.lock ? VISIBLE : GONE);
+    private void bindSyncIcon(@NonNull Alarm alarm) {
+        boolean isVisible = mAdapter.isStatusIconDisplayed(VISIBLE_SYNC_ALARM_ICON) && mAdapter.isAlarmSynced(alarm);
+        mBinding.syncIcon.setVisibility(isVisible ? VISIBLE : GONE);
     }
 
     private void bindGlobeIcon(@NonNull Alarm alarm) {
+        if (!mAdapter.isStatusIconDisplayed(VISIBLE_TIME_ZONE_ICON)) {
+            mBinding.globeIcon.setVisibility(GONE);
+            return;
+        }
+
         TimeZone alarmTimeZone = alarm.getTimeZone();
         TimeZone defaultTimeZone = TimeZone.getDefault();
 
-        long now = System.currentTimeMillis();
+        long now = Utils.currentTimeMillis();
         int alarmOffset = alarmTimeZone.getOffset(now);
         int defaultOffset = defaultTimeZone.getOffset(now);
 
         mBinding.globeIcon.setVisibility(alarmOffset != defaultOffset ? VISIBLE : GONE);
+    }
+
+    private void bindLockAlarm(@NonNull Alarm alarm) {
+        boolean isVisible = mAdapter.isStatusIconDisplayed(VISIBLE_LOCK_ICON) && alarm.lock;
+        mBinding.lockIcon.setVisibility(isVisible ? VISIBLE : GONE);
     }
 
     private void bindRepeatText(@NonNull Alarm alarm, @Nullable AlarmInstance alarmInstance) {
@@ -262,7 +285,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
                 setSpecifiedDateDescription(alarm);
             } else {
                 mLocalCalendar.setTimeZone(alarm.getTimeZone());
-                mLocalCalendar.setTimeInMillis(System.currentTimeMillis());
+                mLocalCalendar.setTimeInMillis(Utils.currentTimeMillis());
                 if (alarm.isTomorrow(mLocalCalendar)) {
                     setDaysOfWeekText(mContext.getString(R.string.alarm_tomorrow));
                 } else {
@@ -296,7 +319,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         Calendar nextAlarmTime = alarm.getNextAlarmTimeCalendar(alarmInstance);
 
         mLocalCalendar.setTimeZone(alarm.getTimeZone());
-        mLocalCalendar.setTimeInMillis(System.currentTimeMillis());
+        mLocalCalendar.setTimeInMillis(Utils.currentTimeMillis());
 
         Calendar today = (Calendar) mLocalCalendar.clone();
         today.set(Calendar.HOUR_OF_DAY, 0);
@@ -311,7 +334,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         targetDay.set(Calendar.MILLISECOND, 0);
 
         long diffInMillis = targetDay.getTimeInMillis() - today.getTimeInMillis();
-        long diffInDays = Math.round((double) diffInMillis / (24 * 60 * 60 * 1000));
+        long diffInDays = Math.round((double) diffInMillis / DateUtils.DAY_IN_MILLIS);
 
         if (diffInDays < 6) {
             mBinding.upcomingDate.setVisibility(GONE);
@@ -369,9 +392,9 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
             return;
         }
 
-        mBinding.alarmLabel.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
-        mBinding.digitalClock.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
-        mBinding.daysOfWeek.animate().alpha(targetAlpha).setDuration(ALPHA_ANIMATION_DURATION).start();
+        mBinding.alarmLabel.animate().alpha(targetAlpha).setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION).start();
+        mBinding.digitalClock.animate().alpha(targetAlpha).setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION).start();
+        mBinding.daysOfWeek.animate().alpha(targetAlpha).setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION).start();
     }
 
     // ********************
@@ -380,6 +403,12 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
     public void updateBackground() {
         bindExpressiveCardBackground();
+    }
+
+    public void updateSyncIcon() {
+        if (mItemHolder != null && mItemHolder.item != null) {
+            bindSyncIcon(mItemHolder.item);
+        }
     }
 
     private void setRepeatingDaysDescription(@NonNull Alarm alarm, @NonNull AlarmInstance alarmInstance) {
@@ -419,17 +448,17 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         }
 
         // Check if the pause is not already in the past
-        if (AlarmUtils.isPauseExpired(alarm.pauseEndDate)) {
+        if (AlarmUtils.isPauseExpired(alarm.pauseEndDate, alarm.getTimeZone())) {
             return false;
         }
 
         // Check if the instance date is scheduled after the end of the pause
-        return nextInstance.getAlarmTime().getTimeInMillis() > alarm.pauseEndDate;
+        return AlarmUtils.toUtcMidnightMillis(nextInstance.getAlarmTime()) > alarm.pauseEndDate;
     }
 
     private void setNonRepeatingDefaultDescription(@NonNull Alarm alarm) {
         mLocalCalendar.setTimeZone(alarm.getTimeZone());
-        mLocalCalendar.setTimeInMillis(System.currentTimeMillis());
+        mLocalCalendar.setTimeInMillis(Utils.currentTimeMillis());
 
         if (alarm.isTomorrow(mLocalCalendar)) {
             setDaysOfWeekText(mContext.getString(R.string.alarm_tomorrow));
@@ -440,7 +469,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
     private void setSpecifiedDateDescription(@NonNull Alarm alarm) {
         mLocalCalendar.setTimeZone(alarm.getTimeZone());
-        mLocalCalendar.setTimeInMillis(System.currentTimeMillis());
+        mLocalCalendar.setTimeInMillis(Utils.currentTimeMillis());
 
         if (alarm.isSpecifiedDateTomorrow()) {
             setDaysOfWeekText(mContext.getString(R.string.alarm_tomorrow));

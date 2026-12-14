@@ -15,16 +15,17 @@
     android:layout_gravity="center">
 
     <androidx.constraintlayout.helper.widget.Flow
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
+        app:layout_constrainedWidth="true"
         app:constraint_referenced_ids="date,alarm_info_group"
         app:flow_wrapMode="chain"
         app:flow_horizontalStyle="packed"
         app:flow_verticalAlign="center"
-        app:flow_horizontalGap="6dp"
+        app:flow_horizontalGap="4dp"
         app:flow_verticalGap="4dp" />
 
     <!--
@@ -38,10 +39,10 @@
         android:id="@+id/date"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
         android:textAlignment="center"
         android:includeFontPadding="false"
         tools:text="Sa., 01.01."
+        tools:textSize="16sp"
         tools:textStyle="bold" />
 
     <LinearLayout
@@ -56,23 +57,22 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingStart="@null"
-            android:paddingEnd="6dp"
+            android:paddingEnd="4dp"
             android:text="@string/clock_emoji"
-            android:textSize="22sp"
             android:includeFontPadding="false"
+            android:importantForAccessibility="no"
             tools:text=""
             tools:drawableStart="@drawable/ic_tab_alarm_static"
-            tools:drawableTint="@color/md_theme_onSurfaceVariant"
-            tools:paddingHorizontal="6dp" />
+            tools:drawableTint="@color/md_theme_onSurfaceVariant" />
 
         <TextView
             android:id="@+id/nextAlarm"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="16sp"
             android:textAlignment="center"
             android:includeFontPadding="false"
             tools:text="Mo., 07:00"
+            tools:textSize="16sp"
             tools:textStyle="bold" />
 
     </LinearLayout>

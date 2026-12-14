@@ -23,7 +23,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.widget.RemoteViews;
@@ -46,6 +45,7 @@ import com.best.deskclock.utils.FormattedTextUtils;
 import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.Utils;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -76,11 +76,11 @@ public final class TimerNotificationBuilder {
         // If the timer is paused, align the notification's Chronometer with the in-app
         // display's rounded-up value. This prevents render delay desynchronization.
         if (timer.isPaused() && remaining > 0) {
-            long displaySeconds = (long) Math.ceil(remaining / 1000.0);
+            long displaySeconds = (long) Math.ceil(remaining / (double) DateUtils.SECOND_IN_MILLIS);
 
             // Add a 500ms buffer to absorb system rendering delays, ensuring the
             // Chronometer (which truncates downwards) displays the correct rounded second.
-            return SystemClock.elapsedRealtime() + (displaySeconds * 1000) + 500;
+            return Utils.elapsedRealtime() + (displaySeconds * DateUtils.SECOND_IN_MILLIS) + (DateUtils.SECOND_IN_MILLIS / 2);
         }
 
         // The in-app timer display rounds *up* to the next second for positive timer values. Mirror
@@ -88,11 +88,62 @@ public final class TimerNotificationBuilder {
         final long adjustedRemaining = remaining < 0 ? remaining : remaining + SECOND_IN_MILLIS;
 
         // Chronometer will/did reach 0:00 adjustedRemaining milliseconds from now.
-        return SystemClock.elapsedRealtime() + adjustedRemaining;
+        return Utils.elapsedRealtime() + adjustedRemaining;
     }
 
     /**
-     * @return the live update notification for running timers.
+     * @return the metric style notification for running or paused timers.
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    public Notification buildMetricNotification(@NonNull Context context, @NonNull NotificationModel nm, @NonNull Timer timer,
+                                                @NonNull String languageCode, boolean isPrimary) {
+
+        final Context localizedContext = Utils.getLocalizedContext(context, languageCode);
+        final long base = getChronometerBase(timer);
+        final boolean running = timer.isRunning();
+
+        final NotificationCompat.Builder builder =
+            createBasePromotedBuilder(context, localizedContext, nm, timer, base, running, isPrimary, false)
+                .setShowWhen(false)
+                .setUsesChronometer(false);
+
+        final NotificationCompat.MetricStyle metricStyle = new NotificationCompat.MetricStyle();
+
+        if (running) {
+            NotificationCompat.Metric.TimeDifference remaining =
+                NotificationCompat.Metric.TimeDifference.forTimer(
+                    base,
+                    NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER
+                );
+
+            metricStyle.addMetric(new NotificationCompat.Metric(
+                remaining,
+                localizedContext.getString(R.string.timer_notification_label)
+            ));
+        } else {
+            // Round up to the next second to match the in-app timer display.
+            long pausedMillis =
+                (long) Math.ceil(Math.max(0, timer.getRemainingTime()) / (double) DateUtils.SECOND_IN_MILLIS) * DateUtils.SECOND_IN_MILLIS;
+
+            NotificationCompat.Metric.TimeDifference paused =
+                NotificationCompat.Metric.TimeDifference.forPausedTimer(
+                    Duration.ofMillis(pausedMillis),
+                    NotificationCompat.Metric.TimeDifference.FORMAT_CHRONOMETER
+                );
+
+            metricStyle.addMetric(new NotificationCompat.Metric(
+                paused,
+                localizedContext.getString(R.string.timer_paused)
+            ));
+        }
+
+        builder.setStyle(metricStyle);
+
+        return builder.build();
+    }
+
+    /**
+     * @return the live update notification for running or paused timers.
      */
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
     public Notification buildLiveUpdateNotification(@NonNull Context context, @NonNull NotificationModel nm, @NonNull Timer timer,
@@ -102,60 +153,26 @@ public final class TimerNotificationBuilder {
         final long base = getChronometerBase(timer);
         final boolean running = timer.isRunning();
 
-        final CharSequence contentTitle = TextUtils.isEmpty(timer.getLabel())
-            ? localizedContext.getString(R.string.timer_notification_label)
-            : timer.getLabel();
-
-        // Intent to load the app and show the timer when the notification is tapped.
-        final Intent showApp = new Intent(context, DeskClock.class)
-            .setAction(TimerService.ACTION_SHOW_TIMER)
-            .setData(Uri.parse(URI_SCHEME_TIMER_SHOW + timer.getId()))
-            .putExtra(TimerService.EXTRA_TIMER_ID, timer.getId())
-            .putExtra(Events.EXTRA_EVENT_LABEL, R.string.label_notification);
-
-        final PendingIntent pendingShowApp = Utils.pendingActivityIntent(context, showApp);
-
-        final NotificationCompat.Builder builder = new NotificationCompat.Builder(context, TIMER_MODEL_NOTIFICATION_CHANNEL_ID)
-            .setOngoing(true)
-            .setLocalOnly(true)
-            .setShowWhen(false)
-            .setAutoCancel(false)
-            .setContentTitle(contentTitle)
-            .setContentIntent(pendingShowApp)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setSortKey(nm.getTimerNotificationSortKey())
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setColor(ContextCompat.getColor(context, R.color.notificationColor))
-            .setGroup(nm.getTimerNotificationGroupKey());
-
-        if (isPrimary) {
-            builder.setRequestPromotedOngoing(true);
-        }
-
-        for (NotificationCompat.Action action : buildNotificationActions(context, localizedContext, timer)) {
-            builder.addAction(action);
-        }
-
-        builder.addExtras(buildSharedExtras(context, timer, base, running));
+        final NotificationCompat.Builder builder =
+            createBasePromotedBuilder(context, localizedContext, nm, timer, base, running, isPrimary, true);
 
         if (running) {
-            long offset = System.currentTimeMillis() - SystemClock.elapsedRealtime();
+            long offset = Utils.currentTimeMillis() - Utils.elapsedRealtime();
 
+            builder.setShowWhen(true);
             builder.setWhen(base + offset);
             builder.setUsesChronometer(true);
             builder.setChronometerCountDown(true);
-            builder.setSmallIcon(R.drawable.ic_tab_timer_static);
         } else {
-            long remainingMillis = base - SystemClock.elapsedRealtime();
-            long remainingSeconds = remainingMillis / 1000;
+            long remainingMillis = base - Utils.elapsedRealtime();
+            long remainingSeconds = remainingMillis / DateUtils.SECOND_IN_MILLIS;
             String pausedTimeString = DateUtils.formatElapsedTime(remainingSeconds);
             String stateText = localizedContext.getString(R.string.timer_paused);
 
+            builder.setShowWhen(false);
             builder.setUsesChronometer(false);
             builder.setContentText(stateText + " - " + pausedTimeString);
             builder.setShortCriticalText(pausedTimeString);
-            builder.setSmallIcon(R.drawable.ic_fab_pause);
         }
 
         long totalLength = timer.getTotalLength();
@@ -179,6 +196,42 @@ public final class TimerNotificationBuilder {
         return builder.build();
     }
 
+    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private NotificationCompat.Builder createBasePromotedBuilder(@NonNull Context context, @NonNull Context localizedContext,
+                                                                 @NonNull NotificationModel nm, @NonNull Timer timer, long base,
+                                                                 boolean running, boolean isPrimary, boolean includeShowChronometer) {
+
+        final CharSequence contentTitle = TextUtils.isEmpty(timer.getLabel())
+            ? localizedContext.getString(R.string.timer_notification_label)
+            : timer.getLabel();
+
+        final NotificationCompat.Builder builder = new NotificationCompat.Builder(context, TIMER_MODEL_NOTIFICATION_CHANNEL_ID)
+            .setOngoing(true)
+            .setLocalOnly(true)
+            .setAutoCancel(false)
+            .setContentTitle(contentTitle)
+            .setContentIntent(createShowTimerPendingIntent(context, timer.getId()))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setSortKey(nm.getTimerNotificationSortKey())
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setColor(ContextCompat.getColor(context, R.color.notificationColor))
+            .setGroup(nm.getTimerNotificationGroupKey())
+            .setSmallIcon(running ? R.drawable.ic_tab_timer_static : R.drawable.ic_fab_pause);
+
+        if (isPrimary) {
+            builder.setRequestPromotedOngoing(true);
+        }
+
+        for (NotificationCompat.Action action : buildNotificationActions(context, localizedContext, timer)) {
+            builder.addAction(action);
+        }
+
+        builder.addExtras(buildSharedExtras(context, timer, base, running, includeShowChronometer));
+
+        return builder;
+    }
+
     /**
      * @return the notification for running timers.
      */
@@ -200,15 +253,6 @@ public final class TimerNotificationBuilder {
             contentText = timer.getLabel() + " - " + timer.getTotalDuration();
         }
 
-        // Intent to load the app and show the timer when the notification is tapped.
-        final Intent showApp = new Intent(context, DeskClock.class)
-            .setAction(TimerService.ACTION_SHOW_TIMER)
-            .setData(Uri.parse(URI_SCHEME_TIMER_SHOW + timer.getId()))
-            .putExtra(TimerService.EXTRA_TIMER_ID, timer.getId())
-            .putExtra(Events.EXTRA_EVENT_LABEL, R.string.label_notification);
-
-        final PendingIntent pendingShowApp = Utils.pendingActivityIntent(context, showApp);
-
         final NotificationCompat.Builder builder = new NotificationCompat.Builder(context, TIMER_MODEL_NOTIFICATION_CHANNEL_ID)
             .setOngoing(true)
             .setLocalOnly(true)
@@ -216,7 +260,7 @@ public final class TimerNotificationBuilder {
             .setAutoCancel(false)
             .setContentTitle(contentTitle)
             .setContentText(contentText)
-            .setContentIntent(pendingShowApp)
+            .setContentIntent(createShowTimerPendingIntent(context, timer.getId()))
             .setDefaults(0) // No sound on Android 7 and earlier versions
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
@@ -228,7 +272,7 @@ public final class TimerNotificationBuilder {
             .setGroup(nm.getTimerNotificationGroupKey());
 
         if (running) {
-            long offset = System.currentTimeMillis() - SystemClock.elapsedRealtime();
+            long offset = Utils.currentTimeMillis() - Utils.elapsedRealtime();
 
             builder.setWhen(base + offset);
         }
@@ -240,22 +284,23 @@ public final class TimerNotificationBuilder {
         if (SdkUtils.isAtLeastAndroid7()) {
             builder.setCustomContentView(buildChronometer(context, base, running, titleText, stateText));
         } else {
+            final long remainingTime = timer.getRemainingTime();
             final CharSequence preNText = stateText != null
                 ? stateText
-                : TimerStringFormatter.formatTimeRemaining(context, timer.getRemainingTime(), false);
+                : TimerStringFormatter.formatTimeRemaining(context, remainingTime, false);
 
             builder.setContentTitle(titleText).setContentText(preNText);
 
             final AlarmManager am = context.getApplicationContext().getSystemService(AlarmManager.class);
             final Intent updateNotification = TimerService.createUpdateNotificationIntent(context);
-            final long remainingTime = timer.getRemainingTime();
+
             if (timer.isRunning() && remainingTime > MINUTE_IN_MILLIS) {
                 // Schedule a callback to update the time-sensitive information of the running timer
                 final PendingIntent pi = PendingIntent.getBroadcast(
                     context, REQUEST_CODE_UPCOMING, updateNotification, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
                 final long nextMinuteChange = remainingTime % MINUTE_IN_MILLIS;
-                final long triggerTime = SystemClock.elapsedRealtime() + nextMinuteChange;
+                final long triggerTime = Utils.elapsedRealtime() + nextMinuteChange;
                 TimerModel.schedulePendingIntent(am, triggerTime, pi);
             } else {
                 // Cancel the update notification callback.
@@ -268,7 +313,7 @@ public final class TimerNotificationBuilder {
             }
         }
 
-        builder.addExtras(buildSharedExtras(context, timer, base, running));
+        builder.addExtras(buildSharedExtras(context, timer, base, running, false));
 
         return builder.build();
     }
@@ -277,8 +322,8 @@ public final class TimerNotificationBuilder {
      * @return the notification for expired timers.
      */
     @SuppressLint("FullScreenIntentPolicy")
-    Notification buildHeadsUp(@NonNull Context context, @NonNull List<Timer> expired, @NonNull String languageCode,
-                              @NonNull NotificationModel nm, boolean isSingleTimerMode, boolean inForeground) {
+    public Notification buildHeadsUp(@NonNull Context context, @NonNull List<Timer> expired, @NonNull String languageCode,
+                                     @NonNull NotificationModel nm, boolean isSingleTimerMode, boolean inForeground) {
 
         final Context localizedContext = Utils.getLocalizedContext(context, languageCode);
         final Timer timer = expired.get(0);
@@ -333,15 +378,6 @@ public final class TimerNotificationBuilder {
 
         final long base = getChronometerBase(timer);
 
-        // Content intent shows the timer full screen when clicked.
-        final Intent content = new Intent(context, ExpiredTimersActivity.class);
-        final PendingIntent contentIntent = Utils.pendingActivityIntent(context, content);
-
-        // Full screen intent has flags so it is different from the content intent.
-        final Intent fullScreen = new Intent(context, ExpiredTimersActivity.class)
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
-        final PendingIntent pendingFullScreen = Utils.pendingActivityIntent(context, fullScreen);
-
         final String channelId = inForeground ? FOREGROUND_SERVICE_CHANNEL_ID : FIRING_NOTIFICATION_CHANNEL_ID;
 
         final NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
@@ -350,7 +386,7 @@ public final class TimerNotificationBuilder {
             .setShowWhen(false)
             .setAutoCancel(false)
             .setContentTitle(titleText)
-            .setContentIntent(contentIntent)
+            .setContentIntent(createShowTimerPendingIntent(context, timerId))
             .setPriority(inForeground ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setDefaults(inForeground ? 0 : NotificationCompat.DEFAULT_LIGHTS)
@@ -363,6 +399,10 @@ public final class TimerNotificationBuilder {
             .setSortKey(nm.getExpiredTimerNotificationSortKey());
 
         if (!inForeground) {
+            final Intent fullScreen = new Intent(context, ExpiredTimersActivity.class)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_USER_ACTION);
+            final PendingIntent pendingFullScreen = Utils.pendingActivityIntent(context, fullScreen);
+
             builder.setFullScreenIntent(pendingFullScreen, true);
         }
 
@@ -373,17 +413,15 @@ public final class TimerNotificationBuilder {
         if (SdkUtils.isAtLeastAndroid7()) {
             builder.setCustomContentView(buildChronometer(context, base, true, titleText, stateText));
         } else {
-            final CharSequence contentTextPreN = count == 1
-                ? localizedContext.getString(R.string.timer_times_up)
-                : null;
+            final CharSequence contentTextPreN = count == 1 ? localizedContext.getString(R.string.timer_times_up) : null;
 
-            builder.setContentTitle(titleText).setContentText(contentTextPreN);
+            builder.setContentText(contentTextPreN);
         }
 
         // Stop and reset the timer if user clears notification.
         builder.setDeleteIntent(resetTimerIntent(context, timerId, false));
 
-        Bundle extras = buildSharedExtras(context, timer, base, true);
+        Bundle extras = buildSharedExtras(context, timer, base, true, false);
         extras.putBoolean(context.getPackageName() + ".timerIsExpired", true);
         builder.addExtras(extras);
 
@@ -393,7 +431,7 @@ public final class TimerNotificationBuilder {
     /**
      * @return the notification for missed timers.
      */
-    Notification buildMissed(@NonNull Context context, @NonNull NotificationModel nm, @NonNull Timer timer, @NonNull String languageCode,
+    public Notification buildMissed(@NonNull Context context, @NonNull NotificationModel nm, @NonNull Timer timer, @NonNull String languageCode,
                              boolean isSingleTimerMode) {
 
         final Context localizedContext = Utils.getLocalizedContext(context, languageCode);
@@ -419,15 +457,6 @@ public final class TimerNotificationBuilder {
             .setData(Uri.parse(URI_SCHEME_TIMER_RESET + timerId))
             .putExtra(TimerService.EXTRA_TIMER_ID, timerId);
 
-        // Intent to load the app and show the timer when the notification is tapped.
-        final Intent showApp = new Intent(context, DeskClock.class)
-            .setAction(TimerService.ACTION_SHOW_TIMER)
-            .setData(Uri.parse(URI_SCHEME_TIMER_SHOW + timerId))
-            .putExtra(TimerService.EXTRA_TIMER_ID, timerId)
-            .putExtra(Events.EXTRA_EVENT_LABEL, R.string.label_notification);
-
-        final PendingIntent pendingShowApp = Utils.pendingActivityIntent(context, showApp);
-
         @DrawableRes final int icon = R.drawable.ic_reset;
         final CharSequence title = localizedContext.getText(isSingleTimerMode || timer.getDeleteAfterUse()
             ? R.string.delete
@@ -442,7 +471,7 @@ public final class TimerNotificationBuilder {
             .setAutoCancel(false)
             .setContentTitle(contentTitle)
             .setContentText(contentText)
-            .setContentIntent(pendingShowApp)
+            .setContentIntent(createShowTimerPendingIntent(context, timerId))
             .setDefaults(0) // No sound on Android 7 and earlier versions
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
@@ -464,7 +493,7 @@ public final class TimerNotificationBuilder {
         // Reset the timer if user clears notification.
         builder.setDeleteIntent(resetTimerIntent(context, timerId, true));
 
-        Bundle extras = buildSharedExtras(context, timer, base, true);
+        Bundle extras = buildSharedExtras(context, timer, base, true, false);
         extras.putBoolean(context.getPackageName() + ".timerIsMissed", true);
         builder.addExtras(extras);
 
@@ -472,22 +501,13 @@ public final class TimerNotificationBuilder {
     }
 
     public Notification buildSummaryNotification(@NonNull Context context, @NonNull NotificationModel nm) {
-        // Intent to load the app and show the timer when the notification is tapped.
-        final Intent showApp = new Intent(context, DeskClock.class)
-            .setAction(TimerService.ACTION_SHOW_TIMER)
-            .setData(Uri.parse(URI_SCHEME_TIMER_SHOW + "-1"))
-            .putExtra(TimerService.EXTRA_TIMER_ID, -1)
-            .putExtra(Events.EXTRA_EVENT_LABEL, R.string.label_notification);
-
-        final PendingIntent pendingShowApp = Utils.pendingActivityIntent(context, showApp);
-
         return new NotificationCompat.Builder(context, TIMER_MODEL_NOTIFICATION_CHANNEL_ID)
             .setShowWhen(true)
             .setSmallIcon(R.drawable.ic_tab_timer_static)
             .setGroup(nm.getTimerNotificationGroupKey())
             .setGroupSummary(true)
             .setOngoing(true)
-            .setContentIntent(pendingShowApp)
+            .setContentIntent(createShowTimerPendingIntent(context, -1))
             .setDefaults(0) // No sound on Android 7 and earlier versions
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
@@ -497,6 +517,22 @@ public final class TimerNotificationBuilder {
             .build();
     }
 
+    /**
+     * @return the Intent to load the app and show the timer when the notification is tapped.
+     */
+    private static PendingIntent createShowTimerPendingIntent(@NonNull Context context, int timerId) {
+        final Intent showApp = new Intent(context, DeskClock.class)
+            .setAction(TimerService.ACTION_SHOW_TIMER)
+            .setData(Uri.parse(URI_SCHEME_TIMER_SHOW + timerId))
+            .putExtra(TimerService.EXTRA_TIMER_ID, timerId)
+            .putExtra(Events.EXTRA_EVENT_LABEL, R.string.label_notification);
+
+        return Utils.pendingActivityIntent(context, showApp);
+    }
+
+    /**
+     * @return the Intent to reset the timer if user clears the notification.
+     */
     private PendingIntent resetTimerIntent(@NonNull Context context, int timerId, boolean isMissedTimer) {
         Intent dismissIntent = new Intent(context, TimerAlertReceiver.class)
             .setAction(isMissedTimer ? TimerService.ACTION_RESET_MISSED_TIMERS : TimerService.ACTION_RESET_EXPIRED_TIMERS)
@@ -590,17 +626,17 @@ public final class TimerNotificationBuilder {
     /**
      * Creates the shared extras bundle for third-party apps to display active timers.
      */
-    private Bundle buildSharedExtras(@NonNull Context context, @NonNull Timer timer, long base, boolean running) {
+    private Bundle buildSharedExtras(@NonNull Context context, @NonNull Timer timer, long base, boolean running,
+                                     boolean includeShowChronometer) {
+
         Bundle extras = new Bundle();
 
         if (running) {
             extras.putLong("android.chronometerBase", base);
             extras.putBoolean("android.chronometerCountDown", true);
-            extras.putBoolean(Notification.EXTRA_SHOW_CHRONOMETER, true);
-        } else {
-            extras.putBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false);
         }
 
+        extras.putBoolean(Notification.EXTRA_SHOW_CHRONOMETER, running && includeShowChronometer);
         extras.putBoolean(context.getPackageName() + ".timerIsRunning", running);
         extras.putLong(context.getPackageName() + ".timerRemainingMs", timer.getRemainingTime());
 
@@ -618,8 +654,8 @@ public final class TimerNotificationBuilder {
             content.setChronometerCountDown(R.id.chronometer, true);
             content.setChronometer(R.id.chronometer, base, null, true);
         } else {
-            long remainingMillis = base - SystemClock.elapsedRealtime();
-            long remainingSeconds = remainingMillis / 1000;
+            long remainingMillis = base - Utils.elapsedRealtime();
+            long remainingSeconds = remainingMillis / DateUtils.SECOND_IN_MILLIS;
             String pausedTimeString = DateUtils.formatElapsedTime(remainingSeconds);
 
             if (remainingMillis < 0) {

@@ -19,6 +19,7 @@ import android.net.Uri;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.text.TextUtils;
+import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -923,12 +924,12 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             instanceTime.get(Calendar.DAY_OF_MONTH)
         );
 
-        long timeMillis = utcTime.getTimeInMillis();
+        long timeMillis = AlarmUtils.toUtcMidnightMillis(instanceTime);
         return timeMillis >= pauseStartDate && timeMillis <= pauseEndDate;
     }
 
     public void clearPauseIfExpired() {
-        if (isPauseSet() && AlarmUtils.isPauseExpired(pauseEndDate)) {
+        if (isPauseSet() && AlarmUtils.isPauseExpired(pauseEndDate, getTimeZone())) {
             pauseStartDate = 0;
             pauseEndDate = 0;
         }
@@ -1045,7 +1046,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
                 endOfPauseUtc.setTimeInMillis(pauseEndDate);
 
                 // Create a fake local "current date" that corresponds to the very end of the pause, exactly at the scheduled alarm time.
-                Calendar localEndOfPause = Calendar.getInstance(currentTime.getTimeZone());
+                Calendar localEndOfPause = Calendar.getInstance(getTimeZone());
                 localEndOfPause.clear();
                 localEndOfPause.set(Calendar.YEAR, endOfPauseUtc.get(Calendar.YEAR));
                 localEndOfPause.set(Calendar.MONTH, endOfPauseUtc.get(Calendar.MONTH));
@@ -1134,7 +1135,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             } else {
                 // Apply a 12-hour safety net to filter out obsolete instances when the timeout is set to never.
                 long timeDiff = now.getTimeInMillis() - instance.getAlarmTime().getTimeInMillis();
-                if (timeDiff < 12 * 60 * 60 * 1000) {
+                if (timeDiff < 12 * DateUtils.HOUR_IN_MILLIS) {
                     return instance.getAlarmTime();
                 }
             }

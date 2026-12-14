@@ -24,15 +24,18 @@ import com.best.deskclock.utils.Utils;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TimeZone;
 
 public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
     private static final String PAYLOAD_UPDATE_BACKGROUND = "PAYLOAD_UPDATE_BACKGROUND";
     private static final String PAYLOAD_UPDATE_SETTINGS = "PAYLOAD_UPDATE_SETTINGS";
+    private static final String PAYLOAD_UPDATE_SYNC_ICON = "PAYLOAD_UPDATE_SYNC_ICON";
 
     private UiConfig.Fonts mFonts;
     private final UiConfig.DateFormat mDateFormat;
@@ -41,8 +44,10 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
     private List<AlarmItemHolder> mItems = new ArrayList<>();
     private List<AlarmItemHolder> mAllItems = new ArrayList<>();
     private String mCurrentQuery = "";
+    private final Set<String> mSyncedLabels = new HashSet<>();
     private final AlarmStateProvider mStateProvider;
     private Weekdays.Order mWeekdayOrder;
+    private Set<String> mStatusIconsToDisplay;
     private boolean mIs24HourMode;
     private CharSequence mFormat12;
     private CharSequence mFormat24;
@@ -58,7 +63,8 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
     public AlarmAdapter(@NonNull Context context, @NonNull UiConfig.Fonts fonts, @NonNull UiConfig.DateFormat dateConfig,
                         @NonNull UiConfig.Screen screen, @NonNull UiConfig.CardStyle cardStyle, @NonNull UiConfig.Haptics haptics,
-                        @NonNull Weekdays.Order weekdayOrder, boolean is24HourMode, @NonNull AlarmStateProvider stateProvider) {
+                        @NonNull Weekdays.Order weekdayOrder, @NonNull Set<String> statusIconsToDisplay, boolean is24HourMode,
+                        @NonNull AlarmStateProvider stateProvider) {
 
         setHasStableIds(true);
 
@@ -67,6 +73,7 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
         mScreen = screen;
         mHaptics = haptics;
         mWeekdayOrder = weekdayOrder;
+        mStatusIconsToDisplay = statusIconsToDisplay;
         mStateProvider = stateProvider;
         mIs24HourMode = is24HourMode;
         mDateFormatNoYear = new SimpleDateFormat(dateConfig.pattern(), dateConfig.locale());
@@ -105,6 +112,7 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
     public UiConfig.Screen getScreen() { return mScreen; }
     public UiConfig.Haptics getHaptics() { return mHaptics; }
     public Weekdays.Order getWeekdayOrder() { return mWeekdayOrder; }
+    public boolean isStatusIconDisplayed(@NonNull String iconKey) { return mStatusIconsToDisplay.contains(iconKey); }
     public AlarmStateProvider getStateProvider() { return mStateProvider; }
     public boolean isUseExpressiveBackground() { return mUseExpressiveBackground; }
     public Drawable.ConstantState getBgSingle() { return mBgSingle; }
@@ -138,6 +146,8 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
                 holder.bind(itemHolder);
             } else if (payloads.contains(PAYLOAD_UPDATE_BACKGROUND)) {
                 holder.updateBackground();
+            } else if (payloads.contains(PAYLOAD_UPDATE_SYNC_ICON)) {
+                holder.updateSyncIcon();
             }
         } else {
             super.onBindViewHolder(holder, position, payloads);
@@ -162,14 +172,18 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
         return mItems.get(position).itemId;
     }
 
-    public void updateConfiguration(@NonNull UiConfig.Fonts fonts, boolean is24HourMode, @NonNull Weekdays.Order weekdayOrder) {
+    public void updateConfiguration(@NonNull UiConfig.Fonts fonts, boolean is24HourMode, @NonNull Weekdays.Order weekdayOrder,
+                                    @NonNull Set<String> statusIconsToDisplay) {
+
         boolean hasChanged = (mIs24HourMode != is24HourMode)
             || (mWeekdayOrder != weekdayOrder)
+            || !Objects.equals(mStatusIconsToDisplay, statusIconsToDisplay)
             || !Objects.equals(mFonts, fonts);
 
         mFonts = fonts;
         mIs24HourMode = is24HourMode;
         mWeekdayOrder = weekdayOrder;
+        mStatusIconsToDisplay = new HashSet<>(statusIconsToDisplay);
 
         if (hasChanged) {
             generateTimeFormats();
@@ -205,6 +219,8 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
         }
 
         mAllItems = new ArrayList<>(items);
+
+        updateSyncedLabels();
 
         applyFilter(mCurrentQuery);
     }
@@ -243,6 +259,42 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
             mItems.remove(position);
             notifyItemRemoved(position);
         }
+
+        String removedLabel = itemHolder.item != null ? itemHolder.item.label : null;
+        boolean wasSynced = removedLabel != null && mSyncedLabels.contains(removedLabel);
+
+        updateSyncedLabels();
+
+        if (wasSynced && !mSyncedLabels.contains(removedLabel)) {
+            for (int i = 0; i < mItems.size(); i++) {
+                Alarm alarm = mItems.get(i).item;
+                if (alarm != null && removedLabel.equals(alarm.label)) {
+                    notifyItemChanged(i, PAYLOAD_UPDATE_SYNC_ICON);
+                }
+            }
+        }
+    }
+
+    private void updateSyncedLabels() {
+        mSyncedLabels.clear();
+
+        Set<String> seenLabels = new HashSet<>();
+
+        for (AlarmItemHolder holder : mAllItems) {
+            Alarm alarm = holder.item;
+            if (alarm != null && alarm.syncByLabel && alarm.label != null && !alarm.label.trim().isEmpty()) {
+                // Mark the label as synced once it has been seen at least twice.
+                if (!seenLabels.add(alarm.label)) {
+                    mSyncedLabels.add(alarm.label);
+                }
+            }
+        }
+    }
+
+    public boolean isAlarmSynced(@NonNull Alarm alarm) {
+        return alarm.syncByLabel
+            && alarm.label != null
+            && mSyncedLabels.contains(alarm.label);
     }
 
     public void swapItems(int fromPosition, int toPosition) {
