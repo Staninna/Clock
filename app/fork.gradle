@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Build settings of this fork, applied at the end of build.gradle.
+
+// Client ID of the Spotify app used to log in to Spotify (optional, see SpotifyAccount).
+// Set it with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID environment variable.
+def spotifyClientId = providers.gradleProperty("spotifyClientId")
+    .orElse(providers.environmentVariable("SPOTIFY_CLIENT_ID"))
+    .getOrElse("")
+    .trim()
+if (!spotifyClientId.isEmpty() && !(spotifyClientId ==~ /[0-9a-fA-F]{32}/)) {
+    throw new GradleException("spotifyClientId must be the 32 characters Client ID of a Spotify app")
+}
+
+android {
+    defaultConfig {
+        buildConfigField "String", "SPOTIFY_CLIENT_ID", "\"${spotifyClientId}\""
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}
