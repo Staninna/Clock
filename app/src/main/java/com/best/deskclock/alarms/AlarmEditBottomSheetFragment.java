@@ -6,7 +6,6 @@ import static android.app.Activity.RESULT_OK;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 import static androidx.core.util.TypedValueCompat.dpToPx;
-import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_MATH_HARDNESS_LEVEL;
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 import static com.best.deskclock.settings.PreferencesDefaultValues.*;
 import static com.best.deskclock.settings.PreferencesKeys.FILE_SPECIFIC_ALARM_BACKGROUND;
@@ -34,8 +33,6 @@ import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -46,7 +43,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.core.widget.NestedScrollView;
 import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
@@ -108,7 +104,6 @@ import com.best.deskclock.utils.Utils;
 import com.best.deskclock.utils.WidgetUtils;
 import com.best.deskclock.widgets.DigitalAppWidgetProvider;
 import com.best.deskclock.widgets.NextAlarmAppWidgetProvider;
-import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
@@ -1041,8 +1036,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         }
 
         int autoSilenceDuration = mAlarm.autoSilenceDuration;
-        boolean hasMathMission = AlarmUtils.hasMathMission(mAlarm,
-            SettingsDAO.getAlarmMathHardnessLevel(mPrefs), SettingsDAO.isPerAlarmMathHardnessLevelDisabled(mPrefs));
+        boolean hasMathMission = com.best.deskclock.fork.math.MathSettings.isRequired(mAlarm, mPrefs); // fork: also with the global level, and not when switched off
 
         mBinding.autoSilenceDurationLayout.setEnabled(!hasMathMission);
         mBinding.autoSilenceDurationTitle.setEnabled(!hasMathMission);
@@ -1166,26 +1160,23 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindAlarmHardnessLevel() {
-        bindMathChallengeOnOff();
-        bindMathProblemCount();
+        // fork: the math switch and the number of problems; returns true if this alarm has no hardness level to choose
+        if (com.best.deskclock.fork.math.AlarmMathRows.bind(requireContext(), mBinding, mAlarm, dialog -> mActiveDialog = dialog,
+            () -> { bindAlarmHardnessLevel(); bindAutoSilenceValue(); updateThirdGroup(); })) return;
 
-        if (SettingsDAO.isPerAlarmMathHardnessLevelDisabled(mPrefs) || !mAlarm.mathChallengeEnabled) {
+        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_MATH_HARDNESS_LEVEL)) {
             mBinding.mathHardnessLevelLayout.setVisibility(GONE);
             mBinding.mathHardnessLevelLayout.setOnClickListener(null);
             return;
         }
 
-        // Show the level's name; the entries and values arrays list the levels in the same order.
-        final String[] levelNames = getResources().getStringArray(R.array.math_hardness_level_entries);
-        final String[] levelValues = getResources().getStringArray(R.array.math_hardness_level_values);
-        String levelName = getString(R.string.label_off);
-        for (int i = 0; i < levelValues.length; i++) {
-            if (levelValues[i].equals(mAlarm.mathHardnessLevel)) {
-                levelName = levelNames[i];
-                break;
-            }
+        String mathHardnessLevelText = mAlarm.mathHardnessLevel;
+        switch (mathHardnessLevelText) {
+            case MATH_HARDNESS_LEVEL_EASY -> mBinding.mathHardnessLevelValue.setText(getString(R.string.math_hardness_level_easy));
+            case MATH_HARDNESS_LEVEL_NORMAL -> mBinding.mathHardnessLevelValue.setText(getString(R.string.math_hardness_level_normal));
+            case MATH_HARDNESS_LEVEL_HARD -> mBinding.mathHardnessLevelValue.setText(getString(R.string.math_hardness_level_hard));
+            default -> mBinding.mathHardnessLevelValue.setText(com.best.deskclock.fork.math.MathChallengeLevels.getName(requireContext(), mathHardnessLevelText, getString(R.string.label_off))); // fork: the fork's extra levels
         }
-        mBinding.mathHardnessLevelValue.setText(levelName);
 
         mBinding.mathHardnessLevelLayout.setOnClickListener(v -> {
             Events.sendAlarmEvent(R.string.action_set_math_hardness_level, R.string.label_deskclock);
@@ -1196,104 +1187,6 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         });
 
         mBinding.mathHardnessLevelLayout.setVisibility(VISIBLE);
-    }
-
-    /**
-     * Per-alarm switch to turn the math challenge off, e.g. for kitchen timers or bedtime alarms.
-     * Shown whenever a math challenge could apply to this alarm.
-     */
-    private void bindMathChallengeOnOff() {
-        final boolean challengeConfigured = !SettingsDAO.isPerAlarmMathHardnessLevelDisabled(mPrefs)
-            || !DEFAULT_MATH_HARDNESS_LEVEL.equals(SettingsDAO.getAlarmMathHardnessLevel(mPrefs));
-
-        if (!challengeConfigured) {
-            mBinding.mathChallengeOnOff.setVisibility(GONE);
-            return;
-        }
-
-        mBinding.mathChallengeOnOff.setVisibility(VISIBLE);
-        mBinding.mathChallengeOnOff.setOnCheckedChangeListener(null);
-        mBinding.mathChallengeOnOff.setChecked(mAlarm.mathChallengeEnabled);
-        mBinding.mathChallengeOnOff.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            Utils.performHapticFeedback(buttonView, mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
-            mAlarm.mathChallengeEnabled = isChecked;
-            bindAlarmHardnessLevel();
-            bindAutoSilenceValue();
-            updateThirdGroup();
-        });
-    }
-
-    /**
-     * Number of math problems for this alarm; only shown with per-alarm math settings and a math
-     * challenge enabled for the alarm.
-     */
-    private void bindMathProblemCount() {
-        if (SettingsDAO.isPerAlarmMathHardnessLevelDisabled(mPrefs)
-            || !mAlarm.mathChallengeEnabled
-            || DEFAULT_MATH_HARDNESS_LEVEL.equals(mAlarm.mathHardnessLevel)) {
-            mBinding.mathProblemCountLayout.setVisibility(GONE);
-            return;
-        }
-
-        mBinding.mathProblemCountLayout.setVisibility(VISIBLE);
-
-        final int count = mAlarm.mathProblemCount;
-        mBinding.mathProblemCountValue.setText(count <= 0
-            ? getString(R.string.math_problem_count_auto_short, MathChallengeLevels.requiredProblemCount(mAlarm.mathHardnessLevel))
-            : String.valueOf(count));
-
-        mBinding.mathProblemCountLayout.setOnClickListener(v -> showMathProblemCountDialog());
-    }
-
-    private void showMathProblemCountDialog() {
-        final String[] entries = getResources().getStringArray(R.array.math_problem_count_entries);
-        final int padding = (int) dpToPx(24, getResources().getDisplayMetrics());
-        final int minHeight = (int) dpToPx(48, getResources().getDisplayMetrics());
-
-        final RadioGroup group = new RadioGroup(requireContext());
-        group.setPadding(padding, 0, padding, 0);
-
-        for (int i = 0; i < entries.length; i++) {
-            final MaterialRadioButton button = new MaterialRadioButton(requireContext());
-            button.setId(View.generateViewId());
-            button.setText(entries[i]);
-            button.setTag(i);
-            button.setMinHeight(minHeight);
-            group.addView(button);
-            if (i == Math.max(0, mAlarm.mathProblemCount)) {
-                button.setChecked(true);
-            }
-        }
-
-        final NestedScrollView scrollView = new NestedScrollView(requireContext());
-        scrollView.addView(group);
-
-        mActiveDialog = CustomDialog.create(
-            requireContext(),
-            null,
-            AppCompatResources.getDrawable(requireContext(), R.drawable.ic_calculate),
-            getString(R.string.math_problem_count_title),
-            null,
-            scrollView,
-            null,
-            null,
-            getString(android.R.string.cancel),
-            null,
-            null,
-            null,
-            alertDialog -> group.setOnCheckedChangeListener((radioGroup, checkedId) -> {
-                final RadioButton checked = radioGroup.findViewById(checkedId);
-                if (checked != null) {
-                    mAlarm.mathProblemCount = (int) checked.getTag();
-                    bindMathProblemCount();
-                    updateThirdGroup();
-                }
-                alertDialog.dismiss();
-            }),
-            CustomDialog.SoftInputMode.NONE
-        );
-
-        mActiveDialog.show();
     }
 
     private void bindCrescendoDuration() {
@@ -1381,9 +1274,8 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         if (mBinding.autoSilenceDurationLayout.getVisibility() == VISIBLE
             || mBinding.snoozeDurationLayout.getVisibility() == VISIBLE
             || mBinding.missedAlarmRepeatLimitLayout.getVisibility() == VISIBLE
-            || mBinding.mathChallengeOnOff.getVisibility() == VISIBLE
             || mBinding.mathHardnessLevelLayout.getVisibility() == VISIBLE
-            || mBinding.mathProblemCountLayout.getVisibility() == VISIBLE
+            || com.best.deskclock.fork.math.AlarmMathRows.switchRow(mBinding).getVisibility() == VISIBLE // fork: math switch
             || mBinding.crescendoDurationLayout.getVisibility() == VISIBLE
             || mBinding.alarmVolumeLayout.getVisibility() == VISIBLE
             || mBinding.taskLayout.getVisibility() == VISIBLE) {
@@ -1643,7 +1535,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 mAlarm.mathHardnessLevel = bundle.getString(AlarmMathHardnessLevelDialogFragment.RESULT_MATH_HARDNESS_LEVEL);
                 bindAlarmHardnessLevel();
                 bindAutoSilenceValue();
-                updateThirdGroup();
+                updateThirdGroup(); // fork: the number of problems shows or hides with the level
             });
 
         childFragmentManager.setFragmentResultListener(VolumeCrescendoDurationDialogFragment.REQUEST_KEY, this,
@@ -1969,8 +1861,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_BACKGROUND_IMAGE, mAlarm.backgroundImage);
             previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_BLUR_INTENSITY, mAlarm.blurIntensity);
             previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_MATH_HARDNESS_LEVEL, mAlarm.mathHardnessLevel);
-            previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_MATH_PROBLEM_COUNT, mAlarm.mathProblemCount);
-            previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_MATH_CHALLENGE_ENABLED, mAlarm.mathChallengeEnabled);
+            mAlarm.math.writeTo(previewIntent); // fork: math settings
 
             if (RingtoneUtils.RINGTONE_SILENT.equals(mAlarm.alert)) {
                 previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_RINGTONE, "");
@@ -2058,9 +1949,9 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             mBinding.autoSilenceDurationLayout,
             mBinding.snoozeDurationLayout,
             mBinding.missedAlarmRepeatLimitLayout,
-            mBinding.mathChallengeOnOff,
+            com.best.deskclock.fork.math.AlarmMathRows.switchRow(mBinding), // fork: math switch
             mBinding.mathHardnessLevelLayout,
-            mBinding.mathProblemCountLayout,
+            com.best.deskclock.fork.math.AlarmMathRows.problemCountRow(mBinding), // fork: number of problems
             mBinding.crescendoDurationLayout,
             mBinding.alarmVolumeLayout,
             mBinding.taskLayout

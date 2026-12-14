@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    Math challenge
+-->
+
+<resources>
+    <!-- Message given to a voice assistant or another app trying to stop a ringing alarm that requires a math challenge. -->
+    <string name="fork_math_challenge_required">Solve the math challenge on the alarm screen to stop this alarm.</string>
+    <!-- Math challenge: the problem to solve, e.g. "14 × 7 + 38 = ?". %1$s is the expression. -->
+    <string name="fork_math_challenge_expression">%1$s = ?</string>
+    <!-- Math challenge: progress when several problems must be solved in a row, e.g. "Problem 2 of 3". -->
+    <string name="fork_math_challenge_progress">Problem %1$d of %2$d</string>
+    <!-- Math challenge keypad: content description of the key that deletes the last digit. -->
+    <string name="fork_math_challenge_delete_digit">Delete last digit</string>
+    <!-- Math challenge keypad: content description of the key that clears the answer. -->
+    <string name="fork_math_challenge_clear_description">Clear answer</string>
+    <!-- Setting title to change the math hardness level to Fair (between Easy and Normal) -->
+    <string name="fork_math_hardness_level_fair">Fair</string>
+    <!-- Setting title to change the math hardness level to Moderate (between Easy and Normal) -->
+    <string name="fork_math_hardness_level_moderate">Moderate</string>
+    <!-- Setting title to change the math hardness level to Tricky (between Normal and Hard) -->
+    <string name="fork_math_hardness_level_tricky">Tricky</string>
+    <!-- Setting title to change the math hardness level to Tough (between Normal and Hard) -->
+    <string name="fork_math_hardness_level_tough">Tough</string>
+    <!-- Setting title for the number of math problems that must be solved in a row. -->
+    <string name="fork_math_problem_count_title">Number of problems</string>
+    <!-- Number of math problems: use the default of the hardness level. -->
+    <string name="fork_math_problem_count_auto">Automatic (by level)</string>
+    <!-- Number of math problems in the alarm editing panel when automatic; %d is the level's number of problems. -->
+    <string name="fork_math_problem_count_auto_short">Auto (%d)</string>
+
+    <!-- Entries for the number of math problems (0 = automatic, by hardness level). -->
+    <string-array name="fork_math_problem_count_entries">
+        <item>@string/fork_math_problem_count_auto</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+    </string-array>
+    <!-- Values for the number of math problems. These must match fork_math_problem_count_entries above. -->
+    <string-array name="fork_math_problem_count_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+    </string-array>
+</resources>

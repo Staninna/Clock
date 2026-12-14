@@ -1992,7 +1992,7 @@ public final class AlarmFragment extends DeskClockFragment
         alarm.backgroundImage = DEFAULT_ALARM_BACKGROUND_IMAGE;
         alarm.blurIntensity = SettingsDAO.getAlarmBlurIntensity(getPrefs());
         alarm.mathHardnessLevel = SettingsDAO.getAlarmMathHardnessLevel(getPrefs());
-        alarm.mathProblemCount = SettingsDAO.getAlarmMathProblemCount(getPrefs());
+        alarm.math.resetToGlobal(getPrefs()); // fork: number of math problems
         alarm.lock = false;
         alarm.timeZone = "";
         alarm.categoryIds = new long[]{mCurrentCategoryId};

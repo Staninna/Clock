@@ -16,7 +16,6 @@ import static com.best.deskclock.data.TimerDAO.TIMER_RINGTONE;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_ALARM_BACKGROUND_IMAGE;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_BLUR_INTENSITY;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_MATH_HARDNESS_LEVEL;
-import static com.best.deskclock.settings.PreferencesDefaultValues.MAX_MATH_PROBLEM_COUNT;
 import static com.best.deskclock.settings.PreferencesKeys.*;
 
 import android.annotation.SuppressLint;
@@ -116,8 +115,8 @@ public class BackupAndRestoreManager {
                     || key.equals(KEY_DIGITAL_CLOCK_FONT)
                     || key.equals(KEY_SCREENSAVER_DIGITAL_CLOCK_FONT)
                     || key.equals(KEY_SCREENSAVER_BACKGROUND_IMAGE)
-                    || key.equals(KEY_ESSENTIAL_PERMISSIONS_GRANTED)
-                    || DeviceOnlySettings.contains(key)) {
+                    || DeviceOnlySettings.contains(key) // fork: logins and tokens stay on this device
+                    || key.equals(KEY_ESSENTIAL_PERMISSIONS_GRANTED)) {
                     continue;
                 }
 
@@ -231,8 +230,7 @@ public class BackupAndRestoreManager {
             alarmObject.put("backgroundImage", alarm.backgroundImage);
             alarmObject.put("blurIntensity", alarm.blurIntensity);
             alarmObject.put("mathHardnessLevel", alarm.mathHardnessLevel);
-            alarmObject.put("mathProblemCount", alarm.mathProblemCount);
-            alarmObject.put("mathChallengeEnabled", alarm.mathChallengeEnabled);
+            alarm.math.writeTo(alarmObject); // fork: math settings
             alarmObject.put("lock", alarm.lock);
             alarmObject.put("timeZone", alarm.timeZone);
             alarmObject.put("taskName", alarm.taskName);
@@ -328,7 +326,7 @@ public class BackupAndRestoreManager {
                 && !key.equals(KEY_SCREENSAVER_DIGITAL_CLOCK_FONT)
                 && !key.equals(KEY_SCREENSAVER_BACKGROUND_IMAGE)
                 && !key.equals(KEY_ESSENTIAL_PERMISSIONS_GRANTED)
-                && !DeviceOnlySettings.contains(key)
+                && !DeviceOnlySettings.contains(key) // fork: logins and tokens stay on this device
             ) {
                 editor.remove(key);
             }
@@ -343,7 +341,7 @@ public class BackupAndRestoreManager {
         }
 
         JSONObject jsonObject = new JSONObject(jsonBuilder.toString());
-        DeviceOnlySettings.removeFrom(jsonObject);
+        DeviceOnlySettings.removeFrom(jsonObject); // fork: logins and tokens stay on this device
 
         JSONObject booleans = jsonObject.getJSONObject("Boolean settings");
         for (Iterator<String> it = booleans.keys(); it.hasNext(); ) {
@@ -589,10 +587,8 @@ public class BackupAndRestoreManager {
             Weekdays.fromBits(daysOfWeek), label, syncAlarmByLabel, alarmRingtone, deleteAfterUse, autoSilenceDuration, snoozeDuration,
             missedAlarmRepeatLimit, crescendoDuration, alarmVolume, manualSortOrder, pauseStartDate, pauseEndDate, newBackgroundImage,
             blurIntensity, mathHardnessLevel, lock, timeZone, categoryIds, taskName, taskUrl, disableDND);
-        // 0 = automatic (by hardness level); older backups don't have this field.
-        restoredAlarm.mathProblemCount = Math.max(0, Math.min(MAX_MATH_PROBLEM_COUNT, alarmObject.optInt("mathProblemCount", 0)));
-        restoredAlarm.mathChallengeEnabled = alarmObject.optBoolean("mathChallengeEnabled", true);
 
+        restoredAlarm.math.readFrom(alarmObject); // fork: math settings
         restoredAlarm.addAlarm(contentResolver);
 
         if (restoredAlarm.enabled) {

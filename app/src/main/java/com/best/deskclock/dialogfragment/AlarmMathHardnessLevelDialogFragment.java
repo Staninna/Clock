@@ -111,17 +111,12 @@ public class AlarmMathHardnessLevelDialogFragment extends DialogFragment {
         mBinding = AlarmMathHardnessLevelDialogBinding.inflate(getLayoutInflater());
 
         RadioButton[] buttons = {
-            mBinding.mathHardnessLevelOff,
-            mBinding.mathHardnessLevelEasy,
-            mBinding.mathHardnessLevelFair,
-            mBinding.mathHardnessLevelModerate,
-            mBinding.mathHardnessLevelNormal,
-            mBinding.mathHardnessLevelTricky,
-            mBinding.mathHardnessLevelTough,
-            mBinding.mathHardnessLevelHard
+            mBinding.mathHardnessLevelOff, mBinding.mathHardnessLevelEasy, mBinding.mathHardnessLevelNormal, mBinding.mathHardnessLevelHard
         };
 
         String[] values = context.getResources().getStringArray(R.array.math_hardness_level_values);
+        buttons = com.best.deskclock.fork.math.MathLevelButtons.addTo(mBinding.mathHardnessLevelRadioGroup); // fork: adds the fork's extra levels
+        values = com.best.deskclock.fork.math.MathChallengeLevels.getKeys(); // fork: in the order of the buttons
 
         for (int i = 0; i < buttons.length; i++) {
             buttons[i].setTag(values[i]);

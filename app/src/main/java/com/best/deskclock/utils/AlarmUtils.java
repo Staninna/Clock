@@ -7,7 +7,6 @@
 package com.best.deskclock.utils;
 
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_MATH_HARDNESS_LEVEL;
-import static com.best.deskclock.settings.PreferencesDefaultValues.MAX_MATH_PROBLEM_COUNT;
 
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -31,7 +30,6 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
 
 import com.best.deskclock.R;
-import com.best.deskclock.alarms.MathChallengeLevels;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.events.Events;
 import com.best.deskclock.provider.Alarm;
@@ -116,16 +114,6 @@ public class AlarmUtils {
      * Key to pass the temporary math hardness level to the preview screen.
      */
     public static final String EXTRA_PREVIEW_MATH_HARDNESS_LEVEL = "extra_preview_math_hardness_level";
-
-    /**
-     * Key to pass the temporary number of math problems (int) to the preview screen.
-     */
-    public static final String EXTRA_PREVIEW_MATH_PROBLEM_COUNT = "extra_preview_math_problem_count";
-
-    /**
-     * Key to pass whether the math challenge is enabled for the alarm (boolean) to the preview screen.
-     */
-    public static final String EXTRA_PREVIEW_MATH_CHALLENGE_ENABLED = "extra_preview_math_challenge_enabled";
 
     /**
      * Intent action sent when the alarm has been either created or updated in the Clock app.
@@ -620,48 +608,18 @@ public class AlarmUtils {
     }
 
     /**
-     * @return the math hardness level that applies to the given alarm: "off" when the math challenge
-     * is switched off for the alarm, the global level when per-alarm levels are disabled (or the
-     * alarm is unknown), otherwise the alarm's own level.
+     * @return the math hardness level that applies to the given alarm: the global level when
+     * per-alarm levels are disabled (or the alarm is unknown), otherwise the alarm's own level.
      */
     @NonNull
     public static String getEffectiveMathHardnessLevel(@Nullable Alarm alarm, @NonNull String mathHardnessLevel,
                                                        boolean isPerAlarmMathHardnessLevelDisabled) {
 
-        if (alarm != null && !alarm.mathChallengeEnabled) {
-            // Math challenge switched off for this alarm (e.g. a kitchen timer or bedtime alarm).
-            return DEFAULT_MATH_HARDNESS_LEVEL;
-        }
+        if (alarm != null && !alarm.math.challengeEnabled) return DEFAULT_MATH_HARDNESS_LEVEL; // fork: the challenge is switched off for this alarm
 
         return isPerAlarmMathHardnessLevelDisabled || alarm == null
             ? mathHardnessLevel
             : alarm.mathHardnessLevel;
-    }
-
-    /**
-     * @return how many math problems must be solved in a row for the given alarm and hardness level:
-     * the alarm's own count when per-alarm levels are enabled, otherwise the global count; when that
-     * is "automatic" (0), the default of the hardness level.
-     */
-    public static int getEffectiveMathProblemCount(@Nullable Alarm alarm, int mathProblemCount,
-                                                   boolean isPerAlarmMathHardnessLevelDisabled,
-                                                   @NonNull String mathHardnessLevel) {
-
-        final int count = isPerAlarmMathHardnessLevelDisabled || alarm == null
-            ? mathProblemCount
-            : alarm.mathProblemCount;
-
-        return resolveMathProblemCount(count, mathHardnessLevel);
-    }
-
-    /**
-     * @return {@code count} limited to 1-10, or the hardness level's default when {@code count} is 0 (automatic).
-     */
-    public static int resolveMathProblemCount(int count, @NonNull String mathHardnessLevel) {
-        if (count <= 0) {
-            return MathChallengeLevels.requiredProblemCount(mathHardnessLevel);
-        }
-        return Math.min(count, MAX_MATH_PROBLEM_COUNT);
     }
 
     /**

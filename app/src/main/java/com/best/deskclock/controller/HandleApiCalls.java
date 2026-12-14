@@ -186,12 +186,8 @@ public class HandleApiCalls extends Activity {
 
         final String time = timeFormat.format(instance.getAlarmTime().getTime());
 
-        if (instance.mAlarmState == FIRED_STATE && AlarmUtils.hasMathMission(appContext, instance,
-            SettingsDAO.getAlarmMathHardnessLevel(prefs), SettingsDAO.isPerAlarmMathHardnessLevelDisabled(prefs))) {
-            // A ringing alarm that requires a math challenge can only be stopped from the alarm screen.
-            notifyMathChallengeRequired(context, instance);
-            return;
-        }
+        // fork: a ringing alarm that requires a math challenge can only be stopped from the alarm screen
+        if (instance.mAlarmState == FIRED_STATE && com.best.deskclock.fork.math.MathApiGuard.blocks(context, prefs, instance)) return;
 
         if (instance.mAlarmState == FIRED_STATE || instance.mAlarmState == SNOOZE_STATE) {
             // Always dismiss alarms that are fired or snoozed.
@@ -216,14 +212,6 @@ public class HandleApiCalls extends Activity {
         }
         LOGGER.i("Alarm dismissed: " + instance);
         Events.sendAlarmEvent(R.string.action_dismiss, R.string.label_intent);
-    }
-
-    private static void notifyMathChallengeRequired(@NonNull Context context, @NonNull AlarmInstance instance) {
-        final String reason = context.getString(R.string.alarm_math_challenge_required);
-        if (context instanceof Activity activity) {
-            Controller.getController().notifyVoiceFailure(activity, reason);
-        }
-        LOGGER.i("Math challenge required, ignoring API request for alarm: " + instance);
     }
 
     private static boolean isAlarmWithin24Hours(@NonNull AlarmInstance alarmInstance) {
@@ -323,12 +311,7 @@ public class HandleApiCalls extends Activity {
         java.text.DateFormat timeFormat = android.text.format.DateFormat.getTimeFormat(activity);
         timeFormat.setTimeZone(alarmInstance.getTimeZone());
 
-        if (AlarmUtils.hasMathMission(activity, alarmInstance,
-            SettingsDAO.getAlarmMathHardnessLevel(prefs), SettingsDAO.isPerAlarmMathHardnessLevelDisabled(prefs))) {
-            // A ringing alarm that requires a math challenge can only be snoozed from the alarm screen.
-            notifyMathChallengeRequired(activity, alarmInstance);
-            return;
-        }
+        if (com.best.deskclock.fork.math.MathApiGuard.blocks(activity, prefs, alarmInstance)) return; // fork: only the alarm screen can snooze it
 
         final String time = timeFormat.format(alarmInstance.getAlarmTime().getTime());
         final String reason = activity.getString(R.string.alarm_is_snoozed, time);
@@ -662,7 +645,7 @@ public class HandleApiCalls extends Activity {
         alarm.backgroundImage = DEFAULT_ALARM_BACKGROUND_IMAGE;
         alarm.blurIntensity = SettingsDAO.getAlarmBlurIntensity(prefs);
         alarm.mathHardnessLevel = SettingsDAO.getAlarmMathHardnessLevel(prefs);
-        alarm.mathProblemCount = SettingsDAO.getAlarmMathProblemCount(prefs);
+        alarm.math.resetToGlobal(prefs); // fork: number of math problems
         alarm.lock = false;
         alarm.timeZone = "";
         alarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};

@@ -574,12 +574,7 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
                                 alarm.mathHardnessLevel = SettingsDAO.getAlarmMathHardnessLevel(getPrefs());
                                 alarmChanged = true;
                             }
-
-                            if (mathHardnessHidden
-                                && alarm.mathProblemCount != SettingsDAO.getAlarmMathProblemCount(getPrefs())) {
-                                alarm.mathProblemCount = SettingsDAO.getAlarmMathProblemCount(getPrefs());
-                                alarmChanged = true;
-                            }
+                            if (mathHardnessHidden && alarm.math.resetToGlobal(getPrefs())) alarmChanged = true; // fork: number of math problems
 
                             if (crescendoDurationHidden
                                 && alarm.crescendoDuration != SettingsDAO.getAlarmVolumeCrescendoDuration(getPrefs())) {

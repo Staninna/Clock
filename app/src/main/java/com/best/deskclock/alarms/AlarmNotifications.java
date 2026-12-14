@@ -6,7 +6,6 @@
 
 package com.best.deskclock.alarms;
 
-import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 import static com.best.deskclock.settings.PreferencesDefaultValues.ALARM_SNOOZE_DURATION_DISABLED;
 import static com.best.deskclock.utils.NotificationUtils.ALARM_MISSED_NOTIFICATION_CHANNEL_ID;
 import static com.best.deskclock.utils.NotificationUtils.ALARM_SNOOZE_NOTIFICATION_CHANNEL_ID;
@@ -21,7 +20,6 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.service.notification.StatusBarNotification;
@@ -35,7 +33,6 @@ import androidx.core.content.ContextCompat;
 
 import com.best.deskclock.DeskClock;
 import com.best.deskclock.R;
-import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.utils.AlarmUtils;
@@ -456,13 +453,6 @@ public final class AlarmNotifications {
         PendingIntent contentIntent = PendingIntent.getActivity(context, ALARM_FIRING_NOTIFICATION_ID,
             viewAlarmIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        // When a math challenge is required, the alarm can only be snoozed or dismissed from the
-        // alarm screen: the notification has no snooze/dismiss actions, and swiping it away
-        // (possible for ongoing notifications since Android 14) just shows it again.
-        final SharedPreferences prefs = getDefaultSharedPreferences(context);
-        final boolean hasMathMission = AlarmUtils.hasMathMission(
-            alarm, SettingsDAO.getAlarmMathHardnessLevel(prefs), SettingsDAO.isPerAlarmMathHardnessLevelDisabled(prefs));
-
         // Setup up dismiss action
         Intent dismissIntent = AlarmStateManager.createStateChangeIntent(
             context, instance, AlarmStateManager.ALARM_DISMISS_TAG, AlarmInstance.DISMISSED_STATE, globalIntentId);
@@ -480,13 +470,6 @@ public final class AlarmNotifications {
 
         PendingIntent deletePendingIntent = PendingIntent.getBroadcast(context,
             ALARM_FIRING_NOTIFICATION_ID, deleteIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        if (hasMathMission) {
-            // A math challenge must be solved: swiping the notification shows it again instead of dismissing
-            Intent repostIntent = AlarmInstance.createIntent(context, AlarmService.class, instance.mId)
-                .setAction(AlarmService.ALARM_REPOST_NOTIFICATION_ACTION);
-            deletePendingIntent = PendingIntent.getService(context, ALARM_FIRING_NOTIFICATION_ID, repostIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        }
 
         NotificationCompat.Builder notification = new NotificationCompat.Builder(context, FIRING_NOTIFICATION_CHANNEL_ID)
             .setContentTitle(instance.getLabelOrDefault(localizedContext))
@@ -505,7 +488,7 @@ public final class AlarmNotifications {
 
         // Setup Snooze Action only if snooze duration has NOT been set to "None" in the settings
         // or if "Enable alarm snooze actions" is enabled in the alarm editing panel.
-        if (!hasMathMission && instance.mSnoozeDuration != ALARM_SNOOZE_DURATION_DISABLED) {
+        if (instance.mSnoozeDuration != ALARM_SNOOZE_DURATION_DISABLED) {
             Intent snoozeIntent = AlarmStateManager.createStateChangeIntent(
                 context, instance, AlarmStateManager.ALARM_SNOOZE_TAG, AlarmInstance.SNOOZE_STATE, globalIntentId);
             snoozeIntent.putExtra(AlarmStateManager.FROM_NOTIFICATION_EXTRA, true);
@@ -517,9 +500,10 @@ public final class AlarmNotifications {
             notification.addAction(R.drawable.ic_snooze, localizedContext.getString(R.string.alarm_alert_snooze_text), snoozePendingIntent);
         }
 
-        if (!hasMathMission) {
-            notification.addAction(R.drawable.ic_alarm_off, dismissActionTitle, dismissPendingIntent);
-        }
+        notification.addAction(R.drawable.ic_alarm_off, dismissActionTitle, dismissPendingIntent);
+
+        // fork: with a math challenge, the notification can't snooze or dismiss the alarm
+        com.best.deskclock.fork.math.MathNotifications.requireMath(context, notification, alarm, instance);
 
         // Setup fullscreen intent
         Intent fullScreenIntent = createFullScreenIntent(context, instance);

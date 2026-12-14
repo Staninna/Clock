@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.alarms;
+package com.best.deskclock.fork.math;
 
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_MATH_HARDNESS_LEVEL;
 import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_EASY;
-import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_FAIR;
+import static com.best.deskclock.fork.math.MathChallengeLevels.MATH_HARDNESS_LEVEL_FAIR;
 import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_HARD;
-import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_MODERATE;
+import static com.best.deskclock.fork.math.MathChallengeLevels.MATH_HARDNESS_LEVEL_MODERATE;
 import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_NORMAL;
-import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_TOUGH;
-import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_TRICKY;
+import static com.best.deskclock.fork.math.MathChallengeLevels.MATH_HARDNESS_LEVEL_TOUGH;
+import static com.best.deskclock.fork.math.MathChallengeLevels.MATH_HARDNESS_LEVEL_TRICKY;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -36,7 +36,7 @@ public class MathChallengeLevelsTest {
         for (String level : LEVELS) {
             Random random = new Random(level.hashCode());
             for (int i = 0; i < DRAWS_PER_LEVEL; i++) {
-                AlarmMathChallenge challenge = AlarmMathChallenge.create(level, random);
+                MathProblem challenge = MathChallengeLevels.create(level, random);
                 String where = level + ": " + challenge.expression();
 
                 assertEquals(where, evaluate(challenge.expression()), challenge.answer());
@@ -64,15 +64,15 @@ public class MathChallengeLevelsTest {
             Random expected = new Random(7);
             Random actual = new Random(7);
             for (int i = 0; i < 100; i++) {
-                assertEquals(AlarmMathChallenge.create(MATH_HARDNESS_LEVEL_EASY, expected),
-                    AlarmMathChallenge.create(unknown, actual));
+                assertEquals(MathChallengeLevels.create(MATH_HARDNESS_LEVEL_EASY, expected),
+                    MathChallengeLevels.create(unknown, actual));
             }
         }
     }
 
     @Test
     public void matchesOnlyTheAnswer() {
-        AlarmMathChallenge challenge = new AlarmMathChallenge("6 × 7", 42);
+        MathProblem challenge = new MathProblem("6 × 7", 42);
         assertTrue(challenge.matches("42"));
         assertTrue(challenge.matches(" 42 "));
         assertEquals(false, challenge.matches("41"));

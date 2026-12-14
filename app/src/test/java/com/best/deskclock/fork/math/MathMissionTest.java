@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.alarms;
+package com.best.deskclock.fork.math;
 
 import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_EASY;
 import static com.best.deskclock.settings.PreferencesDefaultValues.MATH_HARDNESS_LEVEL_HARD;
@@ -10,7 +10,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import com.best.deskclock.alarms.MathMission.Result;
+import com.best.deskclock.fork.math.MathMission.Result;
 
 import org.junit.Test;
 
@@ -64,7 +64,7 @@ public class MathMissionTest {
     @Test
     public void aWrongAnswerIsClearedAndTheProblemStays() {
         MathMission mission = new MathMission(MATH_HARDNESS_LEVEL_EASY, 1, new Random(3));
-        AlarmMathChallenge challenge = mission.getChallenge();
+        MathProblem challenge = mission.getChallenge();
 
         assertEquals(Result.WRONG, answer(mission, challenge.answer() + 1));
         assertFalse(mission.hasAnswer());
@@ -75,7 +75,7 @@ public class MathMissionTest {
     @Test
     public void submittingNothingDoesNothing() {
         MathMission mission = new MathMission(MATH_HARDNESS_LEVEL_EASY, 1, new Random(4));
-        AlarmMathChallenge challenge = mission.getChallenge();
+        MathProblem challenge = mission.getChallenge();
 
         assertEquals(Result.EMPTY, mission.submit());
         assertEquals(challenge, mission.getChallenge());
@@ -85,7 +85,7 @@ public class MathMissionTest {
     public void skippingKeepsTheSolvedProblemsAndShowsAnotherOne() {
         MathMission mission = new MathMission(MATH_HARDNESS_LEVEL_HARD, 3, new Random(5));
         answer(mission, mission.getChallenge().answer());
-        AlarmMathChallenge before = mission.getChallenge();
+        MathProblem before = mission.getChallenge();
         type(mission, "12");
 
         mission.skipProblem();

@@ -94,12 +94,6 @@ public class AlarmService extends Service {
     public static final String ALARM_ALERT_ACTION = "com.best.deskclock.ALARM_ALERT";
 
     /**
-     * Action used to show the firing notification again when the user swipes it away while a
-     * math challenge is required, so the alarm can't be dismissed by clearing the notification.
-     */
-    public static final String ALARM_REPOST_NOTIFICATION_ACTION = "com.best.deskclock.ALARM_REPOST_NOTIFICATION";
-
-    /**
      * Public action broadcast by {@link AlarmService} when the firing alarm stops for any reason.
      * Can be intercepted by external automation apps (e.g. Tasker, MacroDroid).
      * Includes {@link #EXTRA_ALARM_ID} and {@link #EXTRA_ALARM_LABEL}.
@@ -605,14 +599,8 @@ public class AlarmService extends Service {
                 stopFlash();
             }
 
-            case ALARM_REPOST_NOTIFICATION_ACTION -> {
-                if (mCurrentAlarm != null && mCurrentAlarm.mId == instanceId
-                    && mCurrentAlarm.mAlarmState == AlarmInstance.FIRED_STATE) {
-
-                    AlarmNotifications.showAlarmNotification(
-                        this, mCurrentAlarm, SettingsDAO.getLanguageCode(mPrefs), SettingsDAO.getGlobalIntentId(mPrefs));
-                }
-            }
+            // fork: the notification of an alarm that requires a math challenge was swiped away
+            case com.best.deskclock.fork.math.MathNotifications.ACTION_REPOST -> com.best.deskclock.fork.math.MathNotifications.repost(this, mCurrentAlarm, instanceId);
         }
 
         return Service.START_NOT_STICKY;

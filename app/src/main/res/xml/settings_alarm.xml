@@ -264,12 +264,13 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <!-- fork: number of math problems in a row; the key is also in MathSettings -->
         <ListPreference
             android:key="key_alarm_math_problem_count"
             android:layout="@layout/settings_preference_layout"
-            android:title="@string/math_problem_count_title"
-            android:entries="@array/math_problem_count_entries"
-            android:entryValues="@array/math_problem_count_values"
+            android:title="@string/fork_math_problem_count_title"
+            android:entries="@array/fork_math_problem_count_entries"
+            android:entryValues="@array/fork_math_problem_count_values"
             android:defaultValue="0"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"

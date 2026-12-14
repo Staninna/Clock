@@ -400,16 +400,6 @@
     <string name="math_challenge_prompt">What is %1$d + %2$d?</string>
     <!-- Error shown when alarm mission answer is incorrect. -->
     <string name="math_challenge_wrong_answer">Incorrect answer</string>
-    <!-- Message given to a voice assistant or another app trying to stop a ringing alarm that requires a math challenge. -->
-    <string name="alarm_math_challenge_required">Solve the math challenge on the alarm screen to stop this alarm.</string>
-    <!-- Math challenge: the problem to solve, e.g. "14 × 7 + 38 = ?". %1$s is the expression. -->
-    <string name="math_challenge_expression">%1$s = ?</string>
-    <!-- Math challenge: progress when several problems must be solved in a row, e.g. "Problem 2 of 3". -->
-    <string name="math_challenge_progress">Problem %1$d of %2$d</string>
-    <!-- Math challenge keypad: content description of the key that deletes the last digit. -->
-    <string name="math_challenge_delete_digit">Delete last digit</string>
-    <!-- Math challenge keypad: content description of the key that clears the answer. -->
-    <string name="math_challenge_clear_description">Clear answer</string>
 
     <!-- ******************* -->
     <!-- **     CLOCK     ** -->
@@ -1136,24 +1126,10 @@
     <string name="math_hardness_level_title">Math hardness level</string>
     <!-- Setting title to change the math hardness level to Easy -->
     <string name="math_hardness_level_easy">Easy</string>
-    <!-- Setting title to change the math hardness level to Fair (between Easy and Normal) -->
-    <string name="math_hardness_level_fair">Fair</string>
-    <!-- Setting title to change the math hardness level to Moderate (between Easy and Normal) -->
-    <string name="math_hardness_level_moderate">Moderate</string>
     <!-- Setting title to change the math hardness level to Normal -->
     <string name="math_hardness_level_normal">Normal</string>
-    <!-- Setting title to change the math hardness level to Tricky (between Normal and Hard) -->
-    <string name="math_hardness_level_tricky">Tricky</string>
-    <!-- Setting title to change the math hardness level to Tough (between Normal and Hard) -->
-    <string name="math_hardness_level_tough">Tough</string>
     <!-- Setting title to change the math hardness level to Hard -->
     <string name="math_hardness_level_hard">Hard</string>
-    <!-- Setting title for the number of math problems that must be solved in a row. -->
-    <string name="math_problem_count_title">Number of problems</string>
-    <!-- Number of math problems: use the default of the hardness level. -->
-    <string name="math_problem_count_auto">Automatic (by level)</string>
-    <!-- Number of math problems in the alarm editing panel when automatic; %d is the level's number of problems. -->
-    <string name="math_problem_count_auto_short">Auto (%d)</string>
 
     <!-- *********************************** -->
     <!-- **     ALARM DISPLAY SETTINGS    ** -->

@@ -2,18 +2,30 @@
 
 package com.best.deskclock.controller;
 
-import static android.view.View.GONE;
 import static android.view.View.INVISIBLE;
 import static android.view.View.VISIBLE;
 import static androidx.core.util.TypedValueCompat.dpToPx;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import android.view.ActionMode;
+import android.view.GestureDetector;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.GridLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -21,23 +33,16 @@ import androidx.core.content.ContextCompat;
 
 import com.best.deskclock.R;
 import com.best.deskclock.alarms.AlarmActivity;
-import com.best.deskclock.alarms.MathMission;
+import com.best.deskclock.alarms.AlarmMathChallenge;
 import com.best.deskclock.databinding.AlarmMathChallengeDialogBinding;
 import com.best.deskclock.uicomponents.CustomDialog;
+import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.Utils;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.util.Random;
 
-/**
- * Shows the math challenge that must be solved before an alarm can be snoozed or dismissed.
- *
- * <p>Depending on the hardness level, one or more problems must be solved in a row. Answers are
- * typed on a keypad that is part of the dialog instead of the system keyboard, so the challenge
- * always works on the lock screen, including before the first unlock after a reboot, when the
- * user's keyboard app may not be available.</p>
- */
 public class AlarmMathMissionController {
     private final Context mContext;
     private final Callback mCallback;
@@ -61,16 +66,13 @@ public class AlarmMathMissionController {
         mCallback = callback;
     }
 
-    /**
-     * @param problemCount how many problems must be solved in a row (see
-     *                     {@link com.best.deskclock.utils.AlarmUtils#getEffectiveMathProblemCount}).
-     */
-    public void requestMissionAction(int action, @NonNull String mathHardnessLevel, int problemCount, @NonNull Random random) {
+    @SuppressLint("ClickableViewAccessibility")
+    public void requestMissionAction(int action, @NonNull String mathHardnessLevel, @NonNull Random random) {
         if (mCurrentDialog != null && mCurrentDialog.isShowing()) {
             return;
         }
 
-        final MathMission mission = new MathMission(mathHardnessLevel, problemCount, random);
+        final AlarmMathChallenge[] activeChallenge = { AlarmMathChallenge.create(mathHardnessLevel, random) };
 
         final AlarmMathChallengeDialogBinding binding = AlarmMathChallengeDialogBinding.inflate(LayoutInflater.from(mContext));
 
@@ -79,15 +81,65 @@ public class AlarmMathMissionController {
             ? R.string.math_challenge_title_snooze
             : R.string.math_challenge_title_dismiss));
 
-        binding.mathChallengeProgress.setTypeface(mGeneralBoldTypeface);
         binding.mathChallengeText.setTypeface(mGeneralBoldTypeface);
-        binding.answerDisplay.setTypeface(mGeneralBoldTypeface);
+        binding.mathChallengeText.setText(
+            mContext.getString(R.string.math_challenge_prompt, activeChallenge[0].left(), activeChallenge[0].right())
+        );
+
+        binding.answerInputLayout.setTypeface(mGeneralBoldTypeface);
+        binding.answerInput.setTypeface(mGeneralBoldTypeface);
+        binding.answerInput.setShowSoftInputOnFocus(false);
+        binding.answerInput.setLongClickable(false);
+        binding.answerInput.requestFocus();
+
+        // Select all text when double-tapping
+        GestureDetector gestureDetector = new GestureDetector(mContext, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDoubleTapEvent(@NonNull MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_UP) {
+                    if (!TextUtils.isEmpty(binding.answerInput.getText())) {
+                        binding.answerInput.selectAll();
+                    }
+                }
+
+                return true;
+            }
+        });
+
+        binding.answerInput.setOnTouchListener((v, event) -> gestureDetector.onTouchEvent(event));
+
+        // Block the display of the system menu (Copy, Paste, Autofill)
+        ActionMode.Callback noPopupCallback = new ActionMode.Callback() {
+            @Override
+            public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                menu.clear();
+                return false;
+            }
+
+            @Override
+            public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                menu.clear();
+                return false;
+            }
+
+            @Override
+            public boolean onActionItemClicked(ActionMode mode, MenuItem item) { return false; }
+
+            @Override
+            public void onDestroyActionMode(ActionMode mode) {}
+        };
+
+        binding.answerInput.setCustomSelectionActionModeCallback(noPopupCallback);
+        binding.answerInput.setCustomInsertionActionModeCallback(noPopupCallback);
+
+        if (SdkUtils.isAtLeastAndroid8()) {
+            binding.answerInput.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        }
 
         binding.mathChallengeError.setVisibility(INVISIBLE);
         binding.mathChallengeError.setTypeface(mGeneralBoldTypeface, Typeface.BOLD);
 
-        final Keypad keypad = buildKeypad(binding, mission);
-        showCurrentProblem(binding, mission, keypad);
+        buildKeypad(binding);
 
         mCurrentDialog = CustomDialog.create(
             mContext,
@@ -107,38 +159,35 @@ public class AlarmMathMissionController {
             null,
             alertDialog -> {
                 alertDialog.setCancelable(false);
-                alertDialog.setCanceledOnTouchOutside(false);
+
+                if (alertDialog.getWindow() != null) {
+                    alertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+                }
 
                 alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v ->
-                    validateAnswer(binding, mission, keypad, alertDialog, action));
+                    validateAnswer(binding.answerInput, activeChallenge[0], binding.mathChallengeError, alertDialog, action));
 
-                // Replace the current problem without losing the problems already solved.
                 alertDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                    mission.skipProblem();
-                    showCurrentProblem(binding, mission, keypad);
+                    activeChallenge[0] = AlarmMathChallenge.create(mathHardnessLevel, random);
+
+                    binding.mathChallengeText.setText(mContext.getString(R.string.math_challenge_prompt,
+                        activeChallenge[0].left(), activeChallenge[0].right()));
+
+                    binding.answerInput.setText("");
+                    binding.mathChallengeError.setVisibility(INVISIBLE);
+
+                    binding.answerInput.requestFocus();
                 });
             },
             CustomDialog.SoftInputMode.NONE
         );
 
-        mCurrentDialog.setOnDismissListener(dialog -> mCurrentDialog = null);
         mCurrentDialog.show();
     }
 
-    /**
-     * Dismisses the challenge if it is showing, e.g. because the alarm was stopped by other means.
-     */
-    public void dismissMission() {
-        if (mCurrentDialog != null) {
-            mCurrentDialog.dismiss();
-            mCurrentDialog = null;
-        }
-    }
-
-    @NonNull
-    private Keypad buildKeypad(@NonNull AlarmMathChallengeDialogBinding binding, @NonNull MathMission mission) {
-        final GridLayout keypadLayout = binding.mathChallengeKeypad;
-        keypadLayout.removeAllViews();
+    private void buildKeypad(@NonNull AlarmMathChallengeDialogBinding binding) {
+        final GridLayout keypad = binding.mathChallengeKeypad;
+        keypad.removeAllViews();
 
         // 1 2 3
         // 4 5 6
@@ -146,7 +195,8 @@ public class AlarmMathMissionController {
         // C 0 ⌫
         final String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "CLEAR", "0", "DELETE"};
 
-        final Keypad keypad = new Keypad();
+        MaterialButton clearButton = null;
+        MaterialButton deleteButton = null;
 
         for (String key : keys) {
             final MaterialButton button =
@@ -159,38 +209,55 @@ public class AlarmMathMissionController {
             button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
             button.setInsetTop(0);
             button.setInsetBottom(0);
-            // Material 3 Expressive buttons morph to squarer corners while pressed, which looks like
-            // flicker when typing on a keypad. Use one fixed, fully round shape instead.
             button.setShapeAppearanceModel(ROUND_KEY_SHAPE);
 
             switch (key) {
                 case "CLEAR" -> {
-                    keypad.clearButton = button;
+                    clearButton = button;
 
                     button.setIcon(ContextCompat.getDrawable(mContext, R.drawable.ic_clear));
                     button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
                     button.setIconPadding(0);
                     button.setIconSize((int) dpToPx(32, mDisplayMetrics));
-                    button.setContentDescription(mContext.getString(R.string.math_challenge_clear_description));
+                    button.setContentDescription(mContext.getString(R.string.delete));
+                    button.setEnabled(false);
                     button.setOnClickListener(v -> {
                         Utils.performHapticFeedback(v, mIsVibrationEnabled, HapticFeedbackConstants.CLOCK_TICK);
-                        mission.clearAnswer();
-                        onAnswerChanged(binding, mission, keypad);
+                        binding.answerInput.setText("");
                     });
                 }
 
                 case "DELETE" -> {
-                    keypad.deleteButton = button;
+                    deleteButton = button;
 
                     button.setIcon(ContextCompat.getDrawable(mContext, R.drawable.ic_backspace));
                     button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
                     button.setIconPadding(0);
                     button.setIconSize((int) dpToPx(32, mDisplayMetrics));
-                    button.setContentDescription(mContext.getString(R.string.math_challenge_delete_digit));
+                    button.setContentDescription(mContext.getString(R.string.delete));
+                    button.setEnabled(false);
                     button.setOnClickListener(v -> {
                         Utils.performHapticFeedback(v, mIsVibrationEnabled, HapticFeedbackConstants.CLOCK_TICK);
-                        mission.deleteDigit();
-                        onAnswerChanged(binding, mission, keypad);
+
+                        Editable text = binding.answerInput.getText();
+                        if (!TextUtils.isEmpty(text)) {
+                            int start = binding.answerInput.getSelectionStart();
+                            int end = binding.answerInput.getSelectionEnd();
+
+                            if (start >= 0 && end >= 0) {
+                                int realStart = Math.min(start, end);
+                                int realEnd = Math.max(start, end);
+
+                                if (realStart != realEnd) {
+                                    text.delete(realStart, realEnd);
+                                } else if (realStart > 0) {
+
+                                    text.delete(realStart - 1, realStart);
+                                }
+                            } else {
+                                text.delete(text.length() - 1, text.length());
+                            }
+                        }
                     });
                 }
 
@@ -198,8 +265,20 @@ public class AlarmMathMissionController {
                     button.setText(key);
                     button.setOnClickListener(v -> {
                         Utils.performHapticFeedback(v, mIsVibrationEnabled, HapticFeedbackConstants.CLOCK_TICK);
-                        mission.typeDigit(key.charAt(0));
-                        onAnswerChanged(binding, mission, keypad);
+
+                        int start = binding.answerInput.getSelectionStart();
+                        int end = binding.answerInput.getSelectionEnd();
+                        Editable text = binding.answerInput.getText();
+
+                        if (text != null && start >= 0 && end >= 0) {
+                            int realStart = Math.min(start, end);
+                            int realEnd = Math.max(start, end);
+
+                            text.replace(realStart, realEnd, key);
+                            binding.answerInput.setSelection(realStart + key.length());
+                        } else {
+                            binding.answerInput.append(key);
+                        }
                     });
                 }
             }
@@ -215,73 +294,57 @@ public class AlarmMathMissionController {
             params.height = height;
             params.setMargins(margin, margin, margin, margin);
 
-            keypadLayout.addView(button, params);
+            keypad.addView(button, params);
         }
 
-        return keypad;
+        if (clearButton != null && deleteButton != null) {
+            final MaterialButton finalClearBtn = clearButton;
+            final MaterialButton finalDeleteBtn = deleteButton;
+
+            binding.answerInput.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    if (binding.mathChallengeError.getVisibility() != INVISIBLE) {
+                        binding.mathChallengeError.setVisibility(INVISIBLE);
+                    }
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                    boolean hasText = !TextUtils.isEmpty(s);
+
+                    finalClearBtn.setEnabled(hasText);
+                    finalDeleteBtn.setEnabled(hasText);
+
+                    if (hasText) {
+                        char lastDigit = s.charAt(s.length() - 1);
+                        finalDeleteBtn.setContentDescription(
+                            mContext.getString(R.string.timer_descriptive_delete, String.valueOf(lastDigit)));
+
+                        finalClearBtn.setContentDescription(mContext.getString(R.string.delete));
+                    } else {
+                        finalDeleteBtn.setContentDescription(mContext.getString(R.string.delete));
+                        finalClearBtn.setContentDescription(mContext.getString(R.string.delete));
+                    }
+                }
+            });
+        }
     }
 
-    private void showCurrentProblem(@NonNull AlarmMathChallengeDialogBinding binding, @NonNull MathMission mission,
-                                    @NonNull Keypad keypad) {
+    private void validateAnswer(@NonNull EditText answerInput, @NonNull AlarmMathChallenge challenge, @NonNull TextView mathChallengeError,
+                                @NonNull AlertDialog dialog, int action) {
 
-        binding.mathChallengeText.setText(mContext.getString(R.string.math_challenge_expression,
-            mission.getChallenge().expression()));
+        final String answerText = answerInput.getText() == null ? "" : answerInput.getText().toString().trim();
 
-        if (mission.getRequiredCount() > 1) {
-            binding.mathChallengeProgress.setVisibility(VISIBLE);
-            binding.mathChallengeProgress.setText(mContext.getString(R.string.math_challenge_progress,
-                mission.getProblemNumber(), mission.getRequiredCount()));
+        if (!challenge.matches(answerText)) {
+            mathChallengeError.setVisibility(VISIBLE);
         } else {
-            binding.mathChallengeProgress.setVisibility(GONE);
-        }
-
-        onAnswerChanged(binding, mission, keypad);
-    }
-
-    private void onAnswerChanged(@NonNull AlarmMathChallengeDialogBinding binding, @NonNull MathMission mission,
-                                 @NonNull Keypad keypad) {
-
-        binding.answerDisplay.setText(mission.getAnswer());
-        binding.mathChallengeError.setVisibility(INVISIBLE);
-        keypad.updateEnabledState(mission.hasAnswer());
-    }
-
-    private void validateAnswer(@NonNull AlarmMathChallengeDialogBinding binding, @NonNull MathMission mission,
-                                @NonNull Keypad keypad, @NonNull AlertDialog dialog, int action) {
-
-        switch (mission.submit()) {
-            case EMPTY -> {
-            }
-            case WRONG -> {
-                binding.mathChallengeError.setVisibility(VISIBLE);
-                Utils.performHapticFeedback(binding.answerDisplay, mIsVibrationEnabled, HapticFeedbackConstants.LONG_PRESS);
-                binding.answerDisplay.setText(mission.getAnswer());
-                keypad.updateEnabledState(false);
-            }
-            case NEXT_PROBLEM -> showCurrentProblem(binding, mission, keypad);
-            case SOLVED -> {
-                dialog.dismiss();
-                mCurrentDialog = null;
-                mCallback.onMissionResolved(action);
-            }
-        }
-    }
-
-    /**
-     * The keypad keys that are only enabled while an answer is being typed.
-     */
-    private static final class Keypad {
-        MaterialButton clearButton;
-        MaterialButton deleteButton;
-
-        void updateEnabledState(boolean hasAnswer) {
-            if (clearButton != null) {
-                clearButton.setEnabled(hasAnswer);
-            }
-
-            if (deleteButton != null) {
-                deleteButton.setEnabled(hasAnswer);
-            }
+            dialog.dismiss();
+            mCurrentDialog = null;
+            mCallback.onMissionResolved(action);
         }
     }
 

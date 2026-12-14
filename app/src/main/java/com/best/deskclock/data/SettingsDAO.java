@@ -1158,26 +1158,6 @@ public final class SettingsDAO {
     }
 
     /**
-     * @return {@code true} if the math hardness levels are disabled for each alarm. {@code false} otherwise.
-     */
-    public static boolean isPerAlarmMathHardnessLevelDisabled(@NonNull SharedPreferences pref) {
-        // The per-alarm level applies only while it is shown in the alarm editing panel
-        return !getAlarmFeaturesToDisplay(pref).contains(VISIBLE_MATH_HARDNESS_LEVEL);
-    }
-
-    /**
-     * @return the number of math problems to solve in a row (1-10), or 0 for automatic (by hardness level).
-     */
-    public static int getAlarmMathProblemCount(@NonNull SharedPreferences prefs) {
-        try {
-            final int count = Integer.parseInt(prefs.getString(KEY_ALARM_MATH_PROBLEM_COUNT, DEFAULT_MATH_PROBLEM_COUNT));
-            return Math.max(0, Math.min(MAX_MATH_PROBLEM_COUNT, count));
-        } catch (NumberFormatException e) {
-            return 0;
-        }
-    }
-
-    /**
      * @return the alarm sorting by time, by time of next alarm and by name.
      */
     public static String getAlarmSorting(@NonNull SharedPreferences prefs) {

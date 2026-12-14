@@ -31,7 +31,7 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
     static final String INSTANCES_TABLE_NAME = "alarm_instances";
     static final String CATEGORIES_TABLE_NAME = "alarm_categories";
 
-    private static final int DATABASE_VERSION = 34;
+    private static final int DATABASE_VERSION = 32 + com.best.deskclock.fork.math.MathDatabase.VERSION_OFFSET; // fork: always 2 ahead of upstream, see MathDatabase
     private static final int MINIMUM_SUPPORTED_VERSION = 15;
 
     public ClockDatabaseHelper(@Nullable Context context) {
@@ -78,8 +78,7 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
             ClockContract.AlarmsColumns.LOCK + " INTEGER NOT NULL DEFAULT 0, " +
             ClockContract.AlarmsColumns.TIMEZONE + " TEXT DEFAULT '', " +
             ClockContract.AlarmsColumns.CATEGORY_IDS + " TEXT NOT NULL DEFAULT ',0,', " +
-            ClockContract.AlarmsColumns.MATH_PROBLEM_COUNT + " INTEGER NOT NULL DEFAULT 0, " +
-            ClockContract.AlarmsColumns.MATH_CHALLENGE_ENABLED + " INTEGER NOT NULL DEFAULT 1, " +
+            com.best.deskclock.fork.math.MathDatabase.COLUMNS + // fork: math columns
             ClockContract.AlarmsColumns.TASK_NAME + " TEXT NOT NULL DEFAULT '', " +
             ClockContract.AlarmsColumns.TASK_URL + " TEXT NOT NULL DEFAULT '', " +
             ClockContract.AlarmsColumns.DISABLE_DND + " INTEGER NOT NULL DEFAULT 0);");
@@ -341,56 +340,20 @@ class ClockDatabaseHelper extends SQLiteOpenHelper {
             LogUtils.i("categoryId column and categories table added for version 30 upgrade.");
         }
 
+        oldVersion = com.best.deskclock.fork.math.MathDatabase.upgrade(db, oldVersion); // fork: math columns; from here on, upstream's version numbers
         if (oldVersion < 31) {
-            // The column may already exist if an earlier step recreated the table with the current schema.
-            if (!hasColumn(db, ALARMS_TABLE_NAME, ClockContract.AlarmsColumns.MATH_PROBLEM_COUNT)) {
-                db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " +
-                    ClockContract.AlarmsColumns.MATH_PROBLEM_COUNT + " INTEGER NOT NULL DEFAULT 0;");
-            }
+            db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " + ClockContract.AlarmsColumns.TASK_NAME + " TEXT DEFAULT '';");
+            db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " + ClockContract.AlarmsColumns.TASK_URL + " TEXT DEFAULT '';");
 
-            LogUtils.i("mathProblemCount column added for version 31 upgrade.");
+            LogUtils.i("taskName and taskUrl columns added for version 31 upgrade.");
         }
 
         if (oldVersion < 32) {
-            if (!hasColumn(db, ALARMS_TABLE_NAME, ClockContract.AlarmsColumns.MATH_CHALLENGE_ENABLED)) {
-                db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " +
-                    ClockContract.AlarmsColumns.MATH_CHALLENGE_ENABLED + " INTEGER NOT NULL DEFAULT 1;");
-            }
+            db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " + ClockContract.AlarmsColumns.DISABLE_DND
+                + " INTEGER NOT NULL DEFAULT 0;");
 
-            LogUtils.i("mathChallengeEnabled column added for version 32 upgrade.");
+            LogUtils.i("disableDND column added for version 32 upgrade.");
         }
-
-        if (oldVersion < 33) {
-            if (!hasColumn(db, ALARMS_TABLE_NAME, ClockContract.AlarmsColumns.TASK_NAME)) {
-                db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " + ClockContract.AlarmsColumns.TASK_NAME + " TEXT DEFAULT '';");
-            }
-            if (!hasColumn(db, ALARMS_TABLE_NAME, ClockContract.AlarmsColumns.TASK_URL)) {
-                db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " + ClockContract.AlarmsColumns.TASK_URL + " TEXT DEFAULT '';");
-            }
-
-            LogUtils.i("taskName and taskUrl columns added for version 33 upgrade.");
-        }
-
-        if (oldVersion < 34) {
-            if (!hasColumn(db, ALARMS_TABLE_NAME, ClockContract.AlarmsColumns.DISABLE_DND)) {
-                db.execSQL("ALTER TABLE " + ALARMS_TABLE_NAME + " ADD COLUMN " + ClockContract.AlarmsColumns.DISABLE_DND
-                    + " INTEGER NOT NULL DEFAULT 0;");
-            }
-
-            LogUtils.i("disableDND column added for version 34 upgrade.");
-        }
-    }
-
-    private static boolean hasColumn(@NonNull SQLiteDatabase db, @NonNull String table, @NonNull String column) {
-        try (Cursor cursor = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
-            final int nameIndex = cursor.getColumnIndex("name");
-            while (cursor.moveToNext()) {
-                if (column.equals(cursor.getString(nameIndex))) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     long fixAlarmInsert(@Nullable ContentValues values) {

@@ -90,11 +90,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         LOCK,
         TIMEZONE,
         CATEGORY_IDS,
-        MATH_PROBLEM_COUNT,
-        MATH_CHALLENGE_ENABLED,
         TASK_NAME,
         TASK_URL,
         DISABLE_DND
+        , com.best.deskclock.fork.math.AlarmMath.PROBLEM_COUNT, com.best.deskclock.fork.math.AlarmMath.CHALLENGE_ENABLED // fork: last, so upstream's indexes stay right
     };
     private static final String[] QUERY_ALARMS_WITH_INSTANCES_COLUMNS = {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + _ID,
@@ -126,8 +125,6 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + LOCK,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + TIMEZONE,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + CATEGORY_IDS,
-        ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + MATH_PROBLEM_COUNT,
-        ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + MATH_CHALLENGE_ENABLED,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + TASK_NAME,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + TASK_URL,
         ClockDatabaseHelper.ALARMS_TABLE_NAME + "." + DISABLE_DND,
@@ -150,6 +147,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.CRESCENDO_DURATION,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.ALARM_VOLUME,
         ClockDatabaseHelper.INSTANCES_TABLE_NAME + "." + ClockContract.InstancesColumns.TIMEZONE
+        , com.best.deskclock.fork.math.AlarmMath.JOINED_PROBLEM_COUNT, com.best.deskclock.fork.math.AlarmMath.JOINED_CHALLENGE_ENABLED // fork: last, so upstream's indexes stay right
     };
     /**
      * These save calls to cursor.getColumnIndexOrThrow()
@@ -184,34 +182,32 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     private static final int LOCK_INDEX = 26;
     private static final int TIMEZONE_INDEX = 27;
     private static final int CATEGORY_ID_INDEX = 28;
-    private static final int MATH_PROBLEM_COUNT_INDEX = 29;
-    private static final int MATH_CHALLENGE_ENABLED_INDEX = 30;
-    private static final int TASK_NAME_INDEX = 31;
-    private static final int TASK_URL_INDEX = 32;
-    private static final int DISABLE_DND_INDEX = 33;
+    private static final int TASK_NAME_INDEX = 29;
+    private static final int TASK_URL_INDEX = 30;
+    private static final int DISABLE_DND_INDEX = 31;
 
-    private static final int INSTANCE_STATE_INDEX = 34;
-    public static final int INSTANCE_ID_INDEX = 35;
-    public static final int INSTANCE_YEAR_INDEX = 36;
-    public static final int INSTANCE_MONTH_INDEX = 37;
-    public static final int INSTANCE_DAY_INDEX = 38;
-    public static final int INSTANCE_HOUR_INDEX = 39;
-    public static final int INSTANCE_MINUTE_INDEX = 40;
-    public static final int INSTANCE_LABEL_INDEX = 41;
-    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 42;
-    public static final int INSTANCE_VIBRATE_INDEX = 43;
-    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 44;
-    public static final int INSTANCE_FLASH_INDEX = 45;
-    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 46;
-    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 47;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 48;
-    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 49;
-    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 50;
-    public static final int INSTANCE_ALARM_VOLUME_INDEX = 51;
-    public static final int INSTANCE_TIMEZONE_INDEX = 52;
+    private static final int INSTANCE_STATE_INDEX = 32;
+    public static final int INSTANCE_ID_INDEX = 33;
+    public static final int INSTANCE_YEAR_INDEX = 34;
+    public static final int INSTANCE_MONTH_INDEX = 35;
+    public static final int INSTANCE_DAY_INDEX = 36;
+    public static final int INSTANCE_HOUR_INDEX = 37;
+    public static final int INSTANCE_MINUTE_INDEX = 38;
+    public static final int INSTANCE_LABEL_INDEX = 39;
+    public static final int INSTANCE_SYNC_BY_LABEL_INDEX = 40;
+    public static final int INSTANCE_VIBRATE_INDEX = 41;
+    public static final int INSTANCE_VIBRATION_PATTERN_INDEX = 42;
+    public static final int INSTANCE_FLASH_INDEX = 43;
+    public static final int INSTANCE_AUTO_SILENCE_DURATION_INDEX = 44;
+    public static final int INSTANCE_SNOOZE_DURATION_INDEX = 45;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_COUNT_INDEX = 46;
+    public static final int INSTANCE_MISSED_ALARM_REPEAT_LIMIT_INDEX = 47;
+    public static final int INSTANCE_CRESCENDO_DURATION_INDEX = 48;
+    public static final int INSTANCE_ALARM_VOLUME_INDEX = 49;
+    public static final int INSTANCE_TIMEZONE_INDEX = 50;
 
     private static final int COLUMN_COUNT = DISABLE_DND_INDEX + 1;
-    private static final int ALARM_JOIN_INSTANCE_COLUMN_COUNT = INSTANCE_TIMEZONE_INDEX + 1;
+    private static final int ALARM_JOIN_INSTANCE_COLUMN_COUNT = INSTANCE_TIMEZONE_INDEX + 1 + com.best.deskclock.fork.math.AlarmMath.COLUMN_COUNT; // fork: math columns
     // Public fields
     public long id;
     public boolean enabled;
@@ -244,18 +240,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     public boolean lock;
     public String timeZone;
     public long[] categoryIds;
-    /**
-     * Number of math problems to solve in a row (1-10); 0 means automatic (by hardness level).
-     */
-    public int mathProblemCount;
-    /**
-     * Whether this alarm uses the math challenge (if one is configured). Off for alarms that are
-     * not meant to wake the user up, e.g. kitchen timers or bedtime reminders.
-     */
-    public boolean mathChallengeEnabled = true;
     public String taskName;
     public String taskUrl;
     public boolean disableDND;
+    public final com.best.deskclock.fork.math.AlarmMath math = new com.best.deskclock.fork.math.AlarmMath(); // fork: math settings of this alarm
 
     // Creates a default alarm at the current time.
     public Alarm() {
@@ -374,11 +362,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.lock = original.lock;
         this.timeZone = original.timeZone;
         this.categoryIds = original.categoryIds;
-        this.mathProblemCount = original.mathProblemCount;
-        this.mathChallengeEnabled = original.mathChallengeEnabled;
         this.taskName = original.taskName;
         this.taskUrl = original.taskUrl;
         this.disableDND = original.disableDND;
+        math.copyFrom(original.math); // fork: math settings
     }
 
     public Alarm(@NonNull Cursor c) {
@@ -411,11 +398,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         timeZone = c.getString(TIMEZONE_INDEX);
         String categoriesStr = c.getString(CATEGORY_ID_INDEX);
         categoryIds = parseCategoryIds(categoriesStr);
-        mathProblemCount = c.getInt(MATH_PROBLEM_COUNT_INDEX);
-        mathChallengeEnabled = c.getInt(MATH_CHALLENGE_ENABLED_INDEX) == 1;
         taskName = c.getString(TASK_NAME_INDEX);
         taskUrl = c.getString(TASK_URL_INDEX);
         disableDND = c.getInt(DISABLE_DND_INDEX) == 1;
+        math.readFrom(c); // fork: math settings
 
         if (c.getColumnCount() == ALARM_JOIN_INSTANCE_COLUMN_COUNT) {
             instanceState = c.getInt(INSTANCE_STATE_INDEX);
@@ -460,11 +446,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         lock = p.readInt() == 1;
         timeZone = p.readString();
         categoryIds = p.createLongArray();
-        mathProblemCount = p.readInt();
-        mathChallengeEnabled = p.readInt() == 1;
         taskName = p.readString();
         taskUrl = p.readString();
         disableDND = p.readInt() == 1;
+        math.readFrom(p); // fork: math settings
     }
 
     @NonNull
@@ -501,11 +486,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         values.put(LOCK, lock ? 1 : 0);
         values.put(TIMEZONE, timeZone);
         values.put(CATEGORY_IDS, formatCategoryIds(categoryIds));
-        values.put(MATH_PROBLEM_COUNT, mathProblemCount);
-        values.put(MATH_CHALLENGE_ENABLED, mathChallengeEnabled ? 1 : 0);
         values.put(TASK_NAME, taskName);
         values.put(TASK_URL, taskUrl);
         values.put(DISABLE_DND, disableDND ? 1 : 0);
+        math.writeTo(values); // fork: math settings
 
         if (alert == null) {
             // We want to put null, so default alarm changes
@@ -547,11 +531,10 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         p.writeInt(lock ? 1 : 0);
         p.writeString(timeZone);
         p.writeLongArray(categoryIds);
-        p.writeInt(mathProblemCount);
-        p.writeInt(mathChallengeEnabled ? 1 : 0);
         p.writeString(taskName);
         p.writeString(taskUrl);
         p.writeInt(disableDND ? 1 : 0);
+        math.writeTo(p); // fork: math settings
     }
 
     public int describeContents() {
@@ -851,8 +834,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             || !Objects.equals(backgroundImage, other.backgroundImage)
             || blurIntensity != other.blurIntensity
             || !Objects.equals(mathHardnessLevel, other.mathHardnessLevel)
-            || mathProblemCount != other.mathProblemCount
-            || mathChallengeEnabled != other.mathChallengeEnabled
+            || math.differsFrom(other.math) // fork: math settings
             || lock != other.lock
             || categoryIds != other.categoryIds
             || !Objects.equals(taskName, other.taskName)
@@ -1297,8 +1279,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
             ", backgroundImage=" + backgroundImage +
             ", blurIntensity=" + blurIntensity +
             ", mathHardnessLevel=" + mathHardnessLevel +
-            ", mathProblemCount=" + mathProblemCount +
-            ", mathChallengeEnabled=" + mathChallengeEnabled +
+            math + // fork: math settings
             ", lock=" + lock +
             ", timeZone=" + timeZone +
             ", categoryIds=" + Arrays.toString(categoryIds) +

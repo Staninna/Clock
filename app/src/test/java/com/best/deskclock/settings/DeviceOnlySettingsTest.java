@@ -28,7 +28,7 @@ public class DeviceOnlySettingsTest {
     @Test
     public void regularSettingsAreBackedUp() {
         assertFalse(DeviceOnlySettings.contains(PreferencesKeys.KEY_ALARM_MATH_HARDNESS_LEVEL));
-        assertFalse(DeviceOnlySettings.contains(PreferencesKeys.KEY_ALARM_MATH_PROBLEM_COUNT));
+        assertFalse(DeviceOnlySettings.contains("key_alarm_math_problem_count"));
         assertFalse(DeviceOnlySettings.contains(""));
     }
 }

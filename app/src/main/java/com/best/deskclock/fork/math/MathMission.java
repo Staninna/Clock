@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.alarms;
+package com.best.deskclock.fork.math;
 
 import androidx.annotation.NonNull;
 
@@ -31,7 +31,7 @@ public final class MathMission {
     private final Random mRandom;
     private final int mRequiredCount;
     private final StringBuilder mAnswer = new StringBuilder();
-    private AlarmMathChallenge mChallenge;
+    private MathProblem mChallenge;
     private int mSolvedCount;
 
     /**
@@ -45,7 +45,7 @@ public final class MathMission {
     }
 
     @NonNull
-    public AlarmMathChallenge getChallenge() {
+    public MathProblem getChallenge() {
         return mChallenge;
     }
 
@@ -123,9 +123,9 @@ public final class MathMission {
     }
 
     private void newProblem() {
-        final AlarmMathChallenge previous = mChallenge;
+        final MathProblem previous = mChallenge;
         do {
-            mChallenge = AlarmMathChallenge.create(mHardness, mRandom);
+            mChallenge = MathChallengeLevels.create(mHardness, mRandom);
         } while (previous != null && previous.expression().equals(mChallenge.expression()));
         clearAnswer();
     }

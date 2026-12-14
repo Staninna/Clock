@@ -198,7 +198,6 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
     private final Random mMissionRandom = new Random();
     private AlarmMathMissionController mMathMissionController;
     private String mMathHardnessLevel;
-    private int mMathProblemCount;
     private boolean mIsPerAlarmMathHardnessLevelDisabled;
 
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
@@ -299,13 +298,13 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
         mPowerBehavior = SettingsDAO.getAlarmPowerButtonBehavior(getPrefs());
         mHeadphonesButtonBehavior = SettingsDAO.getHeadphonesButtonBehavior(getPrefs());
         mMathHardnessLevel = SettingsDAO.getAlarmMathHardnessLevel(getPrefs());
-        mMathProblemCount = SettingsDAO.getAlarmMathProblemCount(getPrefs());
         mIsPerAlarmMathHardnessLevelDisabled = !SettingsDAO.getAlarmFeaturesToDisplay(getPrefs()).contains(VISIBLE_MATH_HARDNESS_LEVEL);
         mShouldLockAlarmButtons = SettingsDAO.shouldLockAlarmButtonsWithProximitySensor(getPrefs());
 
         getWindow().setBackgroundDrawable(new ColorDrawable(alarmBackgroundColor));
 
-        mMathMissionController = new AlarmMathMissionController(this, getGeneralBoldTypeface(), getDisplayMetrics(),
+        // fork: the fork's math challenge: several problems, typed on its own keypad
+        mMathMissionController = new com.best.deskclock.fork.math.MathMissionController(() -> com.best.deskclock.fork.math.AlarmMath.of(mAlarm), this, getGeneralBoldTypeface(), getDisplayMetrics(),
             SettingsDAO.isVibrationsEnabled(getPrefs()), new AlarmMathMissionController.Callback() {
             @Override
             public void onMissionResolved(int action) {
@@ -509,10 +508,6 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
             mMediaSession.setActive(false);
             mMediaSession.release();
             mMediaSession = null;
-        }
-
-        if (mMathMissionController != null) {
-            mMathMissionController.dismissMission();
         }
 
         super.onDestroy();
@@ -1576,9 +1571,7 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
 
         resetAnimations();
 
-        final int problemCount = AlarmUtils.getEffectiveMathProblemCount(
-            mAlarm, mMathProblemCount, mIsPerAlarmMathHardnessLevelDisabled, mathHardnessLevel);
-        mMathMissionController.requestMissionAction(action, mathHardnessLevel, problemCount, mMissionRandom);
+        mMathMissionController.requestMissionAction(action, mathHardnessLevel, mMissionRandom);
     }
 
     /**

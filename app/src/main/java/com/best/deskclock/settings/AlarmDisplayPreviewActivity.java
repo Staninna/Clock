@@ -185,7 +185,8 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
 
         getWindow().setBackgroundDrawable(new ColorDrawable(alarmBackgroundColor));
 
-        mMathMissionController = new AlarmMathMissionController(this, getGeneralBoldTypeface(), getDisplayMetrics(),
+        // fork: the fork's math challenge: several problems, typed on its own keypad
+        mMathMissionController = new com.best.deskclock.fork.math.MathMissionController(() -> com.best.deskclock.fork.math.AlarmMath.fromPreview(getIntent()), this, getGeneralBoldTypeface(), getDisplayMetrics(),
             SettingsDAO.isVibrationsEnabled(getPrefs()), new AlarmMathMissionController.Callback() {
             @Override
             public void onMissionResolved(int action) {
@@ -331,10 +332,6 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
 
         if (mHandler != null) {
             mHandler.removeCallbacksAndMessages(null);
-        }
-
-        if (mMathMissionController != null) {
-            mMathMissionController.dismissMission();
         }
 
         if (!mIsActionPerformed && mVibrator != null) {
@@ -1146,11 +1143,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
         if (mathHardnessLevel == null || !SettingsDAO.getAlarmFeaturesToDisplay(getPrefs()).contains(VISIBLE_MATH_HARDNESS_LEVEL)) {
             mathHardnessLevel = SettingsDAO.getAlarmMathHardnessLevel(getPrefs());
         }
-
-        if (!getIntent().getBooleanExtra(AlarmUtils.EXTRA_PREVIEW_MATH_CHALLENGE_ENABLED, true)) {
-            // The math challenge is switched off for the previewed alarm.
-            mathHardnessLevel = DEFAULT_MATH_HARDNESS_LEVEL;
-        }
+        if (com.best.deskclock.fork.math.AlarmMath.isOffInPreview(getIntent())) mathHardnessLevel = DEFAULT_MATH_HARDNESS_LEVEL; // fork: the challenge is switched off for this alarm
 
         if (mathHardnessLevel.equals(DEFAULT_MATH_HARDNESS_LEVEL)) {
             if (action == AlarmActivity.MISSION_ACTION_SNOOZE) {
@@ -1164,21 +1157,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
 
         resetAnimations();
 
-        mMathMissionController.requestMissionAction(action, mathHardnessLevel,
-            getPreviewMathProblemCount(mathHardnessLevel), mMissionRandom);
-    }
-
-    /**
-     * @return the number of problems a real alarm would require at the given level.
-     */
-    private int getPreviewMathProblemCount(@NonNull String mathHardnessLevel) {
-        final boolean previewingAlarm = getIntent().hasExtra(AlarmUtils.EXTRA_PREVIEW_MATH_PROBLEM_COUNT);
-
-        final int count = !previewingAlarm || SettingsDAO.isPerAlarmMathHardnessLevelDisabled(getPrefs())
-            ? SettingsDAO.getAlarmMathProblemCount(getPrefs())
-            : getIntent().getIntExtra(AlarmUtils.EXTRA_PREVIEW_MATH_PROBLEM_COUNT, 0);
-
-        return AlarmUtils.resolveMathProblemCount(count, mathHardnessLevel);
+        mMathMissionController.requestMissionAction(action, mathHardnessLevel, mMissionRandom);
     }
 
     /**

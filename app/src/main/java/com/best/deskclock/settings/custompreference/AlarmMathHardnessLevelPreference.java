@@ -37,7 +37,7 @@ public class AlarmMathHardnessLevelPreference extends DialogPreference {
             }
         }
 
-        return super.getSummary();
+        return com.best.deskclock.fork.math.MathChallengeLevels.getName(getContext(), mathHardnessKey, super.getSummary()); // fork: the fork's extra levels
     }
 
     /**

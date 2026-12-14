@@ -670,26 +670,6 @@
 
                 </LinearLayout>
 
-                <com.google.android.material.checkbox.MaterialCheckBox
-                    android:id="@+id/math_challenge_on_off"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="10dp"
-                    android:layout_marginTop="2dp"
-                    android:minHeight="48dp"
-                    android:paddingHorizontal="10dp"
-                    android:button="@null"
-                    android:drawableStart="@drawable/ic_calculate"
-                    android:drawableEnd="@drawable/ic_selector_checkbox"
-                    android:drawablePadding="10dp"
-                    android:text="@string/math_challenge_category_title"
-                    android:textColor="?android:attr/textColorPrimary"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toBottomOf="@id/missed_alarm_repeat_limit_layout"
-                    tools:ignore="RtlSymmetry"
-                    tools:checked="true" />
-
                 <LinearLayout
                     android:id="@+id/math_hardness_level_layout"
                     android:layout_width="0dp"
@@ -700,7 +680,7 @@
                     android:paddingHorizontal="10dp"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/math_challenge_on_off">
+                    app:layout_constraintTop_toBottomOf="@+id/missed_alarm_repeat_limit_layout">
 
                     <com.google.android.material.textview.MaterialTextView
                         android:id="@+id/math_hardness_level_title"
@@ -729,44 +709,6 @@
                 </LinearLayout>
 
                 <LinearLayout
-                    android:id="@+id/math_problem_count_layout"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="10dp"
-                    android:layout_marginTop="2dp"
-                    android:minHeight="48dp"
-                    android:paddingHorizontal="10dp"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/math_hardness_level_layout">
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/math_problem_count_title"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:drawableStart="@drawable/ic_calculate"
-                        android:paddingStart="@null"
-                        android:paddingEnd="10dp"
-                        android:drawablePadding="10dp"
-                        android:gravity="center_vertical"
-                        android:focusable="true"
-                        android:ellipsize="end"
-                        android:maxLines="2"
-                        android:text="@string/math_problem_count_title" />
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/math_problem_count_value"
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:gravity="center_vertical"
-                        android:focusable="true"
-                        android:maxLines="1"
-                        tools:text="3" />
-
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/crescendo_duration_layout"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -776,7 +718,7 @@
                     android:paddingHorizontal="10dp"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toBottomOf="@id/math_problem_count_layout">
+                    app:layout_constraintTop_toBottomOf="@+id/math_hardness_level_layout">
 
                     <com.google.android.material.textview.MaterialTextView
                         android:id="@+id/crescendo_duration_title"
