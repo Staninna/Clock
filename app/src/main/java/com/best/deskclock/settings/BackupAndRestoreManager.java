@@ -115,7 +115,7 @@ public class BackupAndRestoreManager {
                     || key.equals(KEY_DIGITAL_CLOCK_FONT)
                     || key.equals(KEY_SCREENSAVER_DIGITAL_CLOCK_FONT)
                     || key.equals(KEY_SCREENSAVER_BACKGROUND_IMAGE)
-                    || DeviceOnlySettings.contains(key) // fork: logins and tokens stay on this device
+                    || com.best.deskclock.fork.settings.DeviceOnlySettings.contains(key) // fork: logins and tokens stay on this device
                     || key.equals(KEY_ESSENTIAL_PERMISSIONS_GRANTED)) {
                     continue;
                 }
@@ -326,7 +326,7 @@ public class BackupAndRestoreManager {
                 && !key.equals(KEY_SCREENSAVER_DIGITAL_CLOCK_FONT)
                 && !key.equals(KEY_SCREENSAVER_BACKGROUND_IMAGE)
                 && !key.equals(KEY_ESSENTIAL_PERMISSIONS_GRANTED)
-                && !DeviceOnlySettings.contains(key) // fork: logins and tokens stay on this device
+                && !com.best.deskclock.fork.settings.DeviceOnlySettings.contains(key) // fork: logins and tokens stay on this device
             ) {
                 editor.remove(key);
             }
@@ -341,7 +341,7 @@ public class BackupAndRestoreManager {
         }
 
         JSONObject jsonObject = new JSONObject(jsonBuilder.toString());
-        DeviceOnlySettings.removeFrom(jsonObject); // fork: logins and tokens stay on this device
+        com.best.deskclock.fork.settings.DeviceOnlySettings.removeFrom(jsonObject); // fork: logins and tokens stay on this device
 
         JSONObject booleans = jsonObject.getJSONObject("Boolean settings");
         for (Iterator<String> it = booleans.keys(); it.hasNext(); ) {

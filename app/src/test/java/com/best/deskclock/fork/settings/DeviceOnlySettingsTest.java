@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock.settings;
+package com.best.deskclock.fork.settings;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import com.best.deskclock.fork.homeassistant.HomeAssistantSettings;
 import com.best.deskclock.fork.spotify.SpotifyAccount;
 import com.best.deskclock.fork.spotify.SpotifyAlarmPlayer;
+import com.best.deskclock.settings.PreferencesKeys;
 
 import org.junit.Test;
 

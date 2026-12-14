@@ -4,7 +4,7 @@
 
     Android 12 and later. Everything is backed up except the debug log, which has no size limit.
     Alarms, settings, custom sounds, fonts and backgrounds live in device-protected storage.
-    Keep the excludes in sync with backup_rules.xml.
+    Keep the excludes in sync with fork_backup_rules.xml.
 -->
 
 <data-extraction-rules>

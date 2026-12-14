@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.best.deskclock;
+package com.best.deskclock.fork.backup;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
