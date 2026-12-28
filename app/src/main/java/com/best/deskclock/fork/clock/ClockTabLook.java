@@ -39,6 +39,7 @@ public final class ClockTabLook {
     /** The clock shrinks itself to the width of the screen, so this is an upper bound. */
     private static final int CLOCK_SIZE_SP = 132;
     private static final int CLOCK_SIZE_LANDSCAPE_SP = 96;
+    private static final int MARGIN_DP = 16;
 
     private static final int SUNRISE_HOUR = 6;
     private static final int SUNSET_HOUR = 18;
@@ -50,6 +51,9 @@ public final class ClockTabLook {
      * Enlarges the time of the clock tab. A size or a font the user picked in the settings stays.
      */
     public static void enlarge(@NonNull AutoSizingTextClock clock, int sizeInSettings, @Nullable Typeface ownFont) {
+        // The time fills the width, so it needs a margin of its own.
+        final int margin = Math.round(MARGIN_DP * clock.getResources().getDisplayMetrics().density);
+        clock.setPadding(margin, clock.getPaddingTop(), margin, clock.getPaddingBottom());
         if (ownFont == null) {
             clock.setTypeface(Typeface.DEFAULT_BOLD);
         }

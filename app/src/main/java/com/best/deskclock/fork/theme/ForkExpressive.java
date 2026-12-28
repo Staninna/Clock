@@ -156,14 +156,16 @@ public final class ForkExpressive {
         background.setColor(isFilled
             ? MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimaryContainer)
             : Color.TRANSPARENT);
-        if (SettingsDAO.isCardBorderDisplayed(DeskClockApplication.getDefaultSharedPreferences(context))) {
+        final boolean hasBorder = SettingsDAO.isCardBorderDisplayed(DeskClockApplication.getDefaultSharedPreferences(context));
+        if (hasBorder) {
             background.setStroke(Math.round(2 * density),
                 MaterialColors.getColor(card, androidx.appcompat.R.attr.colorPrimary));
         }
         card.setBackground(background);
 
-        final int horizontal = Math.round((isFilled ? 20 : 4) * density);
-        final int vertical = Math.round((isFilled ? 16 : 4) * density);
+        final boolean isCard = isFilled || hasBorder;
+        final int horizontal = Math.round((isCard ? 20 : 4) * density);
+        final int vertical = Math.round((isCard ? 16 : 4) * density);
         card.setPadding(horizontal, vertical, horizontal, vertical);
         endBeforeButtons(card);
 
