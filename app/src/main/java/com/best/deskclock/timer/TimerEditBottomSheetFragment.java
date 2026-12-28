@@ -286,6 +286,7 @@ public class TimerEditBottomSheetFragment extends BottomSheetDialogFragment {
         behavior.setSkipCollapsed(true);
 
         ThemeUtils.applyFontToTextViews(mBinding.getRoot(), mGeneralTypeface);
+        com.best.deskclock.fork.theme.EditPanelLook.style(mBinding.getRoot()); // fork: toolbar colors
 
         // Header
         bindTimerTimeText();

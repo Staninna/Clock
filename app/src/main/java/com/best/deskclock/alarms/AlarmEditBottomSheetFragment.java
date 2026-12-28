@@ -329,7 +329,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mUiDataModel = UiDataModel.getUiDataModel();
 
         mDeleteAlarmAfterUseDrawableStart = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_clear);
-        mDeleteAlarmAfterUseDrawableEnd = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_selector_checkbox);
+        mDeleteAlarmAfterUseDrawableEnd = null; // fork: a switch draws its own
 
         mFormat12 = ClockUtils.get12ModeFormat(false, 0.5f, mAlarmBoldTypeface, "sans-serif", Typeface.BOLD, false);
         mFormat24 = ClockUtils.get24ModeFormat(false, false);
@@ -443,6 +443,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         }
 
         ThemeUtils.applyFontToTextViews(mBinding.getRoot(), mGeneralTypeface);
+        com.best.deskclock.fork.theme.EditPanelLook.style(mBinding.getRoot()); // fork: weekday shapes, toolbar colors
 
         if (mAlarm.lock) {
             mBinding.alarmEditContentView.setVisibility(GONE);
@@ -1821,6 +1822,9 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mDaySelectedBackgroundTint = ColorStateList.valueOf(daySelectedBackgroundColor);
 
         mDayUnselectedBackgroundTint = ColorStateList.valueOf(unselectedBackgroundColor);
+
+        mDayUnselectedBackgroundTint = com.best.deskclock.fork.theme.EditPanelLook.dayFill(requireContext()); // fork: filled instead of outlined
+        mDayUnselectedStrokeColor = ColorStateList.valueOf(Color.TRANSPARENT); // fork: filled instead of outlined
     }
 
     private void updateDaysOfWeekButtonVisuals(@NonNull MaterialButton dayButton, boolean isSelected) {

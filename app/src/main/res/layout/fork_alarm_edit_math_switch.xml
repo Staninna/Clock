@@ -5,7 +5,7 @@
     Row added to alarm_edit_bottom_sheet.xml by AlarmMathRows: math challenge on/off
 -->
 
-<com.google.android.material.checkbox.MaterialCheckBox
+<com.google.android.material.materialswitch.MaterialSwitch
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/fork_math_challenge_on_off"
@@ -17,7 +17,6 @@
     android:paddingHorizontal="10dp"
     android:button="@null"
     android:drawableStart="@drawable/ic_calculate"
-    android:drawableEnd="@drawable/ic_selector_checkbox"
     android:drawablePadding="10dp"
     android:text="@string/math_challenge_category_title"
     android:textColor="?android:attr/textColorPrimary"

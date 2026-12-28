@@ -14,7 +14,7 @@ import android.graphics.Typeface;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
@@ -76,7 +76,7 @@ public final class AlarmMathRows {
     }
 
     /** The switch: shown whenever one of the math rows is. */
-    public static CheckBox switchRow(@NonNull AlarmEditBottomSheetBinding binding) {
+    public static CompoundButton switchRow(@NonNull AlarmEditBottomSheetBinding binding) {
         return binding.getRoot().findViewById(R.id.fork_math_challenge_on_off);
     }
 
@@ -109,7 +109,7 @@ public final class AlarmMathRows {
     private static void bindSwitch(@NonNull AlarmEditBottomSheetBinding binding, @NonNull Alarm alarm,
                                    @NonNull SharedPreferences prefs, @NonNull Runnable onChanged) {
 
-        final CheckBox row = switchRow(binding);
+        final CompoundButton row = switchRow(binding);
         final boolean challengeConfigured = !MathSettings.isPerAlarmDisabled(prefs)
             || !DEFAULT_MATH_HARDNESS_LEVEL.equals(SettingsDAO.getAlarmMathHardnessLevel(prefs));
 

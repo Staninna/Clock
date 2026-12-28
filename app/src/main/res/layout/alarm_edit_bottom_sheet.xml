@@ -34,7 +34,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         app:layout_constraintTop_toBottomOf="@+id/drag_handle"
-        app:layout_constraintBottom_toTopOf="@+id/alarm_button_group"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constrainedHeight="true"
         app:layout_constraintVertical_bias="0">
 
@@ -190,9 +190,12 @@
 
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
+        <!-- fork: scrolls below the floating toolbar -->
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingBottom="@dimen/fork_edit_toolbar_space"
+            android:clipToPadding="false"
             android:overScrollMode="never">
 
             <LinearLayout
@@ -422,7 +425,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="8dp" />
 
-                <com.google.android.material.checkbox.MaterialCheckBox
+                <!-- fork: a switch instead of a checkbox -->
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/vibrate_on_off"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -432,7 +436,6 @@
                     android:paddingHorizontal="10dp"
                     android:button="@null"
                     android:drawableStart="@drawable/ic_vibrate"
-                    android:drawableEnd="@drawable/ic_selector_checkbox"
                     android:drawablePadding="10dp"
                     android:text="@string/alarm_vibrate"
                     android:textColor="?android:attr/textColorPrimary"
@@ -477,7 +480,8 @@
 
                 </LinearLayout>
 
-                <com.google.android.material.checkbox.MaterialCheckBox
+                <!-- fork: a switch instead of a checkbox -->
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/flash_on_off"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -487,7 +491,6 @@
                     android:paddingHorizontal="10dp"
                     android:button="@null"
                     android:drawableStart="@drawable/ic_flash"
-                    android:drawableEnd="@drawable/ic_selector_checkbox"
                     android:drawablePadding="10dp"
                     android:text="@string/alarm_flash"
                     android:textColor="?android:attr/textColorPrimary"
@@ -504,7 +507,8 @@
                     android:gravity="center_vertical"
                     android:baselineAligned="false">
 
-                    <com.google.android.material.checkbox.MaterialCheckBox
+                    <!-- fork: a switch instead of a checkbox -->
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/delete_alarm_after_use"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -535,7 +539,8 @@
 
                 </LinearLayout>
 
-                <com.google.android.material.checkbox.MaterialCheckBox
+                <!-- fork: a switch instead of a checkbox -->
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/dnd_on_off"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -545,7 +550,6 @@
                     android:paddingHorizontal="10dp"
                     android:button="@null"
                     android:drawableStart="@drawable/ic_bedtime_off"
-                    android:drawableEnd="@drawable/ic_selector_checkbox"
                     android:drawablePadding="10dp"
                     android:text="@string/disable_dnd"
                     android:textColor="?android:attr/textColorPrimary"
@@ -930,7 +934,8 @@
 
                 </LinearLayout>
 
-                <com.google.android.material.checkbox.MaterialCheckBox
+                <!-- fork: a switch instead of a checkbox -->
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/lock_alarm_on_off"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -940,7 +945,6 @@
                     android:paddingHorizontal="10dp"
                     android:button="@null"
                     android:drawableStart="@drawable/ic_lock"
-                    android:drawableEnd="@drawable/ic_selector_checkbox"
                     android:drawablePadding="10dp"
                     android:text="@string/label_lock"
                     android:textColor="?android:attr/textColorPrimary"
@@ -953,15 +957,21 @@
 
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButtonGroup
+    <!-- fork: the buttons float over the settings in a toolbar -->
+    <com.google.android.material.floatingtoolbar.FloatingToolbarLayout
         android:id="@+id/alarm_button_group"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="10dp"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="12dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent">
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:marginBottomSystemWindowInsets="false">
+
+    <com.google.android.material.button.MaterialButtonGroup
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/delete_button"
@@ -1016,5 +1026,7 @@
             tools:ignore="SpeakableTextPresentCheck" />
 
     </com.google.android.material.button.MaterialButtonGroup>
+
+    </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
