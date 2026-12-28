@@ -515,6 +515,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
                     if (bgState != null) {
                         cardView.setBackground(bgState.newDrawable());
                     }
+                    com.best.deskclock.fork.theme.ListLook.badge(cardView, adapterPosition); // fork: colored icon badges
                 }
             }
 

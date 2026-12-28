@@ -160,6 +160,7 @@ public class RingtoneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         } else if (holder instanceof AutoplaySwitchViewHolder switchViewHolder) {
             switchViewHolder.bind(mIsAutoPlayEnabled, mListener);
         }
+        com.best.deskclock.fork.theme.ListLook.connectSounds(holder, mItems, position); // fork: one connected list
     }
 
     @Override
