@@ -198,6 +198,7 @@ public class TimerViewHolder extends RecyclerView.ViewHolder {
 
             if (bgState != null) {
                 itemView.setBackground(bgState.newDrawable());
+                com.best.deskclock.fork.theme.TimerCardLook.fill(itemView, getTimer()); // fork: a running timer is filled
             }
         }
     }

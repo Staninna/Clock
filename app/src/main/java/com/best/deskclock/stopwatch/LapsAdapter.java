@@ -87,8 +87,8 @@ public class LapsAdapter extends RecyclerView.Adapter<LapsAdapter.LapItemHolder>
         mFonts = fonts;
         mDecimalSeparator = String.valueOf(DecimalFormatSymbols.getInstance().getDecimalSeparator());
         mDefaultLapColor = MaterialColors.getColor(context, android.R.attr.textColorPrimary, Color.BLACK);
-        mMinLapColor = ContextCompat.getColor(context, android.R.color.holo_green_light);
-        mMaxLapColor = ContextCompat.getColor(context, android.R.color.holo_red_light);
+        mMinLapColor = MaterialColors.getColor(context, com.google.android.material.R.attr.colorTertiary, ContextCompat.getColor(context, android.R.color.holo_green_light)); // fork: theme color
+        mMaxLapColor = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorError, ContextCompat.getColor(context, android.R.color.holo_red_light)); // fork: theme color
 
         computeMinMax();
 

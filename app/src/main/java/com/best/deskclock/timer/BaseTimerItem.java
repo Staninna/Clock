@@ -108,6 +108,7 @@ public abstract class BaseTimerItem extends ConstraintLayout {
             new int[][]{{-android.R.attr.state_activated, -android.R.attr.state_pressed}, {}},
             new int[]{textColorPrimary, colorAccent});
         getTimeText().setTextColor(timeTextColor);
+        com.best.deskclock.fork.theme.TimerCardLook.groupButtons(this); // fork: the pressed button stretches
     }
 
     public void checkIsLandscapePhone(boolean isLandscapePhone) {

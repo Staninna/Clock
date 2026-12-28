@@ -417,6 +417,7 @@ public final class StopwatchFragment extends DeskClockFragment implements Runnab
 
         // Laps background
         mBinding.lapsBackground.setBackground(ThemeUtils.cardBackground(requireContext(), cardStyle));
+        com.best.deskclock.fork.stopwatch.LapRows.attach(mBinding.lapsList, mBinding.lapsBackground, cardStyle); // fork: a row per lap
 
         int standardMarginPx = (int) dpToPx(10, screen.metrics());
         int totalClearancePx = getFabClearancePx() + standardMarginPx;
