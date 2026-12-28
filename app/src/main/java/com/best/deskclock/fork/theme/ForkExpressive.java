@@ -190,7 +190,10 @@ public final class ForkExpressive {
         final Context context = card.getContext();
         if (!ThemeUtils.isPortrait(context) && !ThemeUtils.isTablet()
             && card.getLayoutParams() instanceof ViewGroup.MarginLayoutParams margins) {
-            margins.setMarginEnd(ThemeUtils.getFabClearanceMarginPx(
+            // The margins of the layout are for left and right, setting only the end drops them.
+            final int margin = margins.leftMargin;
+            margins.setMarginStart(margin);
+            margins.setMarginEnd(margin + ThemeUtils.getFabClearanceMarginPx(
                 DeskClockApplication.getDefaultSharedPreferences(context), context.getResources().getDisplayMetrics()));
             card.setLayoutParams(margins);
         }
