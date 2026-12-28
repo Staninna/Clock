@@ -2,72 +2,78 @@
 <!--
     SPDX-License-Identifier: GPL-3.0-only
 
-    Shown on the alarm tab while a holiday pause is planned or going on.
+    Shown on the alarm tab while a holiday pause is planned or going on. The padding is the gap to
+    whatever comes below. HolidayBanner sets the colors.
 -->
 
-<com.google.android.material.card.MaterialCardView
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/fork_holiday_banner"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:clickable="true"
-    android:focusable="true"
+    android:paddingBottom="10dp"
     android:visibility="gone"
-    app:cardBackgroundColor="?attr/colorTertiaryContainer"
-    app:cardCornerRadius="24dp"
-    app:strokeWidth="0dp"
     tools:visibility="visible">
 
-    <LinearLayout
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/fork_holiday_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="8dp"
-        android:paddingVertical="12dp">
-
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_fork_holiday"
-            app:tint="?attr/colorOnTertiaryContainer" />
+        android:clickable="true"
+        android:focusable="true"
+        app:cardCornerRadius="24dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
+            android:paddingVertical="12dp">
 
-            <com.google.android.material.textview.MaterialTextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/fork_holiday_title"
-                android:textAppearance="?attr/textAppearanceTitleMediumEmphasized"
-                android:textColor="?attr/colorOnTertiaryContainer" />
+            <ImageView
+                android:id="@+id/fork_holiday_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_fork_holiday" />
 
-            <com.google.android.material.textview.MaterialTextView
-                android:id="@+id/fork_holiday_text"
-                android:layout_width="match_parent"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnTertiaryContainer"
-                tools:text="Jan 3 to 10. Repeating alarms are silent, one-time alarms still ring." />
+                android:layout_marginHorizontal="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/fork_holiday_banner_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/fork_holiday_title"
+                    android:textAppearance="?attr/textAppearanceTitleMediumEmphasized" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/fork_holiday_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    tools:text="Jan 3 to 10. Repeating alarms are silent, one-time alarms still ring." />
+
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/fork_holiday_end"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                tools:text="@string/fork_holiday_end" />
 
         </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/fork_holiday_end"
-            style="?attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="?attr/colorOnTertiaryContainer"
-            tools:text="@string/fork_holiday_end" />
+    </com.google.android.material.card.MaterialCardView>
 
-    </LinearLayout>
-
-</com.google.android.material.card.MaterialCardView>
+</FrameLayout>

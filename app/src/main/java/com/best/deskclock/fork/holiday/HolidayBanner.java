@@ -4,6 +4,7 @@ package com.best.deskclock.fork.holiday;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -21,8 +22,11 @@ import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.databinding.ForkHolidayBannerBinding;
 import com.best.deskclock.dialogfragment.DatePickerDialogFragment;
+import com.best.deskclock.fork.theme.ForkExpressive;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.utils.ThemeUtils;
+import com.google.android.material.color.ColorRoles;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.MaterialDatePicker;
 
 import java.util.Calendar;
@@ -50,7 +54,19 @@ public final class HolidayBanner implements DefaultLifecycleObserver,
     public static void attach(@NonNull Fragment fragment, @NonNull ForkHolidayBannerBinding binding) {
         final HolidayBanner banner = new HolidayBanner(fragment, binding);
         binding.forkHolidayEnd.setOnClickListener(v -> save(fragment.requireContext(), null));
-        binding.getRoot().setOnClickListener(v -> pickDates(fragment));
+        binding.forkHolidayCard.setOnClickListener(v -> pickDates(fragment));
+        ForkExpressive.endBeforeButtons(binding.getRoot());
+
+        // The accent themes have a tertiary color, but not its container.
+        final Context context = binding.getRoot().getContext();
+        final ColorRoles colors = MaterialColors.getColorRoles(context,
+            MaterialColors.getColor(binding.getRoot(), com.google.android.material.R.attr.colorTertiary));
+        binding.forkHolidayCard.setCardBackgroundColor(colors.getAccentContainer());
+        binding.forkHolidayIcon.setImageTintList(ColorStateList.valueOf(colors.getOnAccentContainer()));
+        binding.forkHolidayBannerTitle.setTextColor(colors.getOnAccentContainer());
+        binding.forkHolidayText.setTextColor(colors.getOnAccentContainer());
+        binding.forkHolidayEnd.setTextColor(colors.getOnAccentContainer());
+
         fragment.getViewLifecycleOwner().getLifecycle().addObserver(banner);
         reconnectPicker(fragment);
     }
