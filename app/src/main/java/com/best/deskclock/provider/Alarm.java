@@ -1077,6 +1077,12 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
                 // and will automatically add one day and then search for the next valid day of the week.
                 return getNextAlarmTime(localEndOfPause);
             }
+
+            // fork: holiday pause, skips the days on which all repeating alarms are silent
+            final Calendar endOfHoliday = com.best.deskclock.fork.holiday.HolidayPause.skip(nextInstanceTime); // fork: holiday pause
+            if (endOfHoliday != null) { // fork: holiday pause
+                return getNextAlarmTime(endOfHoliday); // fork: holiday pause
+            } // fork: holiday pause
         } else {
             nextInstanceTime.set(Calendar.YEAR, year);
             nextInstanceTime.set(Calendar.MONTH, month);

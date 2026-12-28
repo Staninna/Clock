@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    Holiday pause
+-->
+
+<resources>
+    <!-- Menu item and banner title on the alarm tab: silences all repeating alarms between two dates. -->
+    <string name="fork_holiday_title">Holiday pause</string>
+    <!-- Banner on the alarm tab during the holiday. %1$s is a range of dates. -->
+    <string name="fork_holiday_banner_active">%1$s. Repeating alarms are silent, one-time alarms still ring.</string>
+    <!-- Banner on the alarm tab before the holiday starts. %1$s is a range of dates. -->
+    <string name="fork_holiday_banner_planned">%1$s. Repeating alarms will be silent, one-time alarms still ring.</string>
+    <!-- Button in the banner: ends the holiday today. -->
+    <string name="fork_holiday_end">End now</string>
+    <!-- Button in the banner: drops a holiday that has not started. -->
+    <string name="fork_holiday_cancel">Cancel</string>
+    <!-- Line under a repeating alarm in the list. %1$s is a range of dates. -->
+    <string name="fork_holiday_row">Holiday: %1$s</string>
+</resources>

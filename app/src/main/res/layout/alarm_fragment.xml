@@ -13,6 +13,19 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- fork: holiday pause -->
+    <include
+        layout="@layout/fork_holiday_banner"
+        android:id="@+id/fork_holiday_banner"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginBottom="10dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- fork: below the holiday banner instead of the top of the screen -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/alarm_header"
         android:layout_width="0dp"
@@ -20,7 +33,7 @@
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/fork_holiday_banner"
         tools:visibility="visible">
 
         <include

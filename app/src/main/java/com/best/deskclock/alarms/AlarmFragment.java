@@ -487,6 +487,8 @@ public final class AlarmFragment extends DeskClockFragment
                 MenuItem searchItem = menu.add(0, R.id.menu_alarm_search, 0, R.string.search_alarm_title);
 
                 configureSearchBar(searchItem);
+
+                com.best.deskclock.fork.holiday.HolidayBanner.addMenuItem(AlarmFragment.this, menu); // fork: holiday pause
             }
 
             @Override
@@ -511,6 +513,8 @@ public final class AlarmFragment extends DeskClockFragment
         mCursorLoader = LoaderManager.getInstance(this).initLoader(0, null, this);
 
         setupAlarmCategoryTabs();
+
+        com.best.deskclock.fork.holiday.HolidayBanner.attach(this, mBinding.forkHolidayBanner); // fork: holiday pause
 
         setupFragmentResultListeners();
 

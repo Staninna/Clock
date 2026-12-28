@@ -415,6 +415,11 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         String contentDesc = alarm.daysOfWeek.toAccessibilityString(mContext, weekdayOrder);
         CharSequence styledDaysText;
 
+        final String holidayText = com.best.deskclock.fork.holiday.HolidayPause.rowText(mContext, alarm); // fork: holiday pause
+        if (holidayText != null) { // fork: holiday pause
+            styledDaysText = holidayText; // fork: holiday pause
+            contentDesc = holidayText; // fork: holiday pause
+        } else // fork: holiday pause
         if (isPauseEffectivelyActive(alarm, alarmInstance)) {
             String dateRangeStr = AlarmUtils.formatPauseDateRange(mContext, alarm.pauseStartDate, alarm.pauseEndDate);
             String pauseText = mContext.getString(R.string.pause_alarm_range, dateRangeStr);
