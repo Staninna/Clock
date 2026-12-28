@@ -443,6 +443,8 @@ public final class AlarmFragment extends DeskClockFragment
             TypedValue.COMPLEX_UNIT_SP
         );
 
+        com.best.deskclock.fork.theme.ForkExpressive.styleNextAlarm(mBinding.nextAlarmTimeLayout, mBinding.nextAlarmTimeText, mBinding.timeRemainingUntilNextAlarmText); // fork: a big colored card
+
         mItemAdapter = new AlarmAdapter(requireContext(), getFontsConfig(), dateConfig, getScreenConfig(), getCardStyleConfig(),
             getHapticsConfig(), mWeekdayOrder, mStatusIconsToDisplay, mIs24HourFormat, new AlarmAdapter.AlarmStateProvider() {
                 @Override

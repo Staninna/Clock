@@ -431,11 +431,12 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <!-- fork: on by default, also in PreferencesDefaultValues -->
         <SwitchPreferenceCompat
             android:key="key_display_time_remaining_until_next_alarm"
             android:layout="@layout/settings_preference_layout"
             android:title="@string/display_time_remaining_until_next_alarm_title"
-            android:defaultValue="false"
+            android:defaultValue="true"
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 

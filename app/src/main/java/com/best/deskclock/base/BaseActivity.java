@@ -130,7 +130,7 @@ public class BaseActivity extends AppCompatActivity {
         mIsCardBorderDisplayed = SettingsDAO.isCardBorderDisplayed(mPrefs);
         mIsAmoled = SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE);
         mSmallRadius = dpToPx(4, mDisplayMetrics);
-        mLargeRadius = dpToPx(18, mDisplayMetrics);
+        mLargeRadius = dpToPx(com.best.deskclock.fork.theme.ForkExpressive.GROUP_RADIUS_DP, mDisplayMetrics); // fork: rounder cards
         mStrokeWidth = (int) dpToPx(2, mDisplayMetrics);
 
         if (mIsFadeTransitionEnabled && !SdkUtils.isAtLeastAndroid12_v2()) {

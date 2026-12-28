@@ -573,7 +573,7 @@ public class ThemeUtils {
      */
     @NonNull
     public static Drawable cardBackground(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle) {
-        final GradientDrawable gradientDrawable = new GradientDrawable();
+        final GradientDrawable gradientDrawable = new com.best.deskclock.fork.theme.MorphCard(); // fork: rounds off while pressed
         gradientDrawable.setCornerRadius(cardStyle.largeRadius());
 
         return applyCardStyle(context, cardStyle, gradientDrawable, null);
@@ -616,7 +616,7 @@ public class ThemeUtils {
     private static Drawable buildExpressiveCard(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle, int position,
                                                 int totalCount, boolean isHorizontal, @ColorInt Integer color) {
 
-        final GradientDrawable gradientDrawable = new GradientDrawable();
+        final GradientDrawable gradientDrawable = new com.best.deskclock.fork.theme.MorphCard(); // fork: rounds off while pressed
 
         if (totalCount <= 1) {
             gradientDrawable.setCornerRadius(cardStyle.largeRadius());

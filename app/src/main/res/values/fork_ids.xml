@@ -4,4 +4,8 @@
 -->
 <resources>
     <item type="id" name="fork_menu_holiday" />
+    <item type="id" name="fork_slide_springs" />
+    <item type="id" name="fork_lap_rows" />
+    <item type="id" name="fork_city_time_zone" />
+    <item type="id" name="fork_sound_shape" />
 </resources>

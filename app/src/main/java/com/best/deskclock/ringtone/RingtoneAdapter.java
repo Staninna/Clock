@@ -61,7 +61,7 @@ public class RingtoneAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         ColorStateList rippleColor = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.ripple_color_primary));
         int colorSelected = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.BLACK);
-        float largeRadius = dpToPx(18, screen.metrics());
+        float largeRadius = dpToPx(com.best.deskclock.fork.theme.ForkExpressive.GROUP_RADIUS_DP, screen.metrics()); // fork: rounder cards
 
         int colorUnselected;
         if (ThemeUtils.isNight(context.getResources()) && isAmoledDarkMode) {

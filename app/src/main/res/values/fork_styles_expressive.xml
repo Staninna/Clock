@@ -36,6 +36,14 @@
         <item name="shapeAppearance">@xml/fork_press_morph_shape</item>
     </style>
 
+    <!-- A weekday: round, a rounded square once it is chosen. -->
+    <style name="ForkShape.Day" parent="">
+        <item name="shapeAppearance">@xml/fork_day_shape</item>
+    </style>
+
+    <!-- Room below the settings of an alarm or timer for the floating toolbar. -->
+    <dimen name="fork_edit_toolbar_space">92dp</dimen>
+
     <style name="ForkShape.PressMorph.Rest" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>

@@ -173,7 +173,7 @@ public class TimerEditBottomSheetFragment extends BottomSheetDialogFragment {
             SettingsDAO.isCardBorderDisplayed(mPrefs),
             SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE),
             dpToPx(4, mDisplayMetrics),
-            dpToPx(18, mDisplayMetrics),
+            dpToPx(com.best.deskclock.fork.theme.ForkExpressive.GROUP_RADIUS_DP, mDisplayMetrics), // fork: rounder cards
             MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorSurface, Color.BLACK),
             MaterialColors.getColor(requireContext(), android.R.attr.colorBackground, Color.BLACK),
             Color.BLACK,

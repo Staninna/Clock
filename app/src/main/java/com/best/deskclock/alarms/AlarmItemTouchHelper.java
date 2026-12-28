@@ -80,7 +80,7 @@ public class AlarmItemTouchHelper extends ItemTouchHelper.SimpleCallback {
         mHaptics = haptics;
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        mLargeRadius = dpToPx(18, screen.metrics());
+        mLargeRadius = dpToPx(com.best.deskclock.fork.theme.ForkExpressive.GROUP_RADIUS_DP, screen.metrics()); // fork: rounder cards
         mSmallRadius = dpToPx(4, screen.metrics());
         mDeleteIconHorizontalMargin = (int) dpToPx(16, screen.metrics());
         mDeleteText = context.getString(R.string.delete);

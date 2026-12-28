@@ -185,6 +185,7 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
 
         if (bgState != null) {
             itemView.setBackground(bgState.newDrawable());
+            com.best.deskclock.fork.theme.ForkExpressive.fillCard(itemView, mItemHolder.item.enabled); // fork: an alarm that is on is filled
         }
     }
 

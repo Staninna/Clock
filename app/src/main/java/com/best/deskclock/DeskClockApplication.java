@@ -58,6 +58,7 @@ public class DeskClockApplication extends Application implements Application.Act
 
         applySystemNightMode(SettingsDAO.getTheme(prefs));
 
+        com.best.deskclock.fork.settings.NewDefaults.apply(prefs); // fork: the next alarm shows by default
         mDataModel = DataModel.getDataModel();
         mDataModel.init(prefs);
 

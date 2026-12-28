@@ -97,7 +97,7 @@ public abstract class DeskClockFragment extends Fragment implements FabContainer
         mIsVibrationEnabled = SettingsDAO.isVibrationsEnabled(mPrefs);
         mFabClearancePx = ThemeUtils.getFabClearanceMarginPx(mPrefs, mDisplayMetrics);
         mSmallRadius = dpToPx(4, mDisplayMetrics);
-        mLargeRadius = dpToPx(18, mDisplayMetrics);
+        mLargeRadius = dpToPx(com.best.deskclock.fork.theme.ForkExpressive.GROUP_RADIUS_DP, mDisplayMetrics); // fork: rounder cards
         mStrokeWidth = (int) dpToPx(2, mDisplayMetrics);
     }
 
