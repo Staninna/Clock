@@ -6,19 +6,18 @@ import static androidx.core.util.TypedValueCompat.dpToPx;
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
-import android.text.InputType;
 import android.text.TextUtils;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -32,6 +31,7 @@ import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.data.TimeZones;
 import com.best.deskclock.databinding.TimeZoneDialogBinding;
 import com.best.deskclock.uicomponents.CustomDialog;
+import com.best.deskclock.utils.SearchUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 import com.google.android.material.radiobutton.MaterialRadioButton;
@@ -59,6 +59,7 @@ public class TimeZoneDialogFragment extends DialogFragment  {
 
     private TimeZoneDialogBinding mBinding;
 
+    private DisplayMetrics mDisplayMetrics;
     private String mPrefKey;
     private boolean mIsSearchFocused = false;
 
@@ -121,6 +122,8 @@ public class TimeZoneDialogFragment extends DialogFragment  {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         SharedPreferences prefs = getDefaultSharedPreferences(requireContext());
         Typeface typeface = ThemeUtils.loadFont(SettingsDAO.getGeneralFont(prefs));
+        mDisplayMetrics = getResources().getDisplayMetrics();
+
         boolean isFlagEnabled = SettingsDAO.isCityFlagEnabled(prefs);
 
         mPrefKey = requireArguments().getString(ARG_PREF_KEY, null);
@@ -161,6 +164,15 @@ public class TimeZoneDialogFragment extends DialogFragment  {
             null,
             CustomDialog.SoftInputMode.NONE
         );
+    }
+
+    @Override
+    public void onDismiss(@NonNull DialogInterface dialog) {
+        // Prevent the search bar from collapsing by ignoring the automatic menu invalidation
+        // triggered when the Dialog is dismissed.
+        Utils.ignoreNextMenuInvalidation(getActivity());
+
+        super.onDismiss(dialog);
     }
 
     @Override
@@ -229,25 +241,8 @@ public class TimeZoneDialogFragment extends DialogFragment  {
         return "";
     }
 
-    private void bindSearchBar(@NonNull Typeface typeface, @Nullable Bundle savedInstanceState) {
-        mBinding.searchView.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        mBinding.searchView.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        mBinding.searchView.setBackground(ThemeUtils.pillBackgroundFromAttr(
-            requireContext(), getResources().getDisplayMetrics(), com.google.android.material.R.attr.colorSecondaryContainer)
-        );
-
-        TextView searchText = mBinding.searchView.findViewById(androidx.appcompat.R.id.search_src_text);
-        if (searchText != null) {
-            searchText.setTypeface(typeface);
-
-            ThemeUtils.disableAutofill(searchText);
-        }
-
-        // Hide the bottom bar of the search field
-        final View searchPlate = mBinding.searchView.findViewById(androidx.appcompat.R.id.search_plate);
-        if (searchPlate != null) {
-            searchPlate.setBackground(null);
-        }
+    private void bindSearchBar(@NonNull Typeface generalTypeface, @Nullable Bundle savedInstanceState) {
+        SearchUtils.styleSearchView(mBinding.searchView, generalTypeface, mDisplayMetrics);
 
         mBinding.searchView.setOnQueryTextListener(new androidx.appcompat.widget.SearchView.OnQueryTextListener() {
             @Override
@@ -275,13 +270,7 @@ public class TimeZoneDialogFragment extends DialogFragment  {
                 }
 
                 if (hasFocus) {
-                    //noinspection deprecation
-                    int mode = !ThemeUtils.isTablet() && ThemeUtils.isPortrait()
-                        // For phones in portrait mode, resize the window to keep the dialog buttons visible.
-                        ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
-                        : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE;
-
-                    window.setSoftInputMode(mode);
+                    window.setSoftInputMode(CustomDialog.getShowKeyboardSoftInputMode());
                 } else {
                     window.setSoftInputMode(
                         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN | WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);

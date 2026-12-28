@@ -313,7 +313,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
             copy.setOnClickListener(v -> {
                 ClipboardManager clipboard = requireContext().getSystemService(ClipboardManager.class);
                 clipboard.setPrimaryClip(ClipData.newPlainText(example.title(), example.yaml()));
-                CustomToast.show(requireContext(), getAccentStyle(), typeface, R.string.fork_ha_examples_copied);
+                CustomToast.show(requireContext(), getAccentStyle(), typeface, getLanguageCode(), R.string.fork_ha_examples_copied);
             });
 
             container.addView(item);
@@ -347,7 +347,7 @@ public class HomeAssistantSettingsFragment extends BaseSettingsScreenFragment
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url + path)));
         } catch (ActivityNotFoundException e) {
-            CustomToast.show(requireContext(), getAccentStyle(), getGeneralTypeface(), R.string.fork_ha_no_browser);
+            CustomToast.show(requireContext(), getAccentStyle(), getGeneralTypeface(), getLanguageCode(), R.string.fork_ha_no_browser);
         }
     }
 

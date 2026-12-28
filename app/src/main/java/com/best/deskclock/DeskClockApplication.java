@@ -19,13 +19,11 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.net.Uri;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.core.os.LocaleListCompat;
 import androidx.preference.PreferenceManager;
 
 import com.best.deskclock.controller.Controller;
@@ -36,9 +34,9 @@ import com.best.deskclock.uidata.UiDataModel;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.NotificationUtils;
 import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.Utils;
 
 import java.io.File;
-import java.util.Objects;
 
 public class DeskClockApplication extends Application implements Application.ActivityLifecycleCallbacks {
 
@@ -53,17 +51,19 @@ public class DeskClockApplication extends Application implements Application.Act
         super.onCreate();
 
         sInstance = this;
-        mDataModel = DataModel.getDataModel();
-        Controller controller = Controller.getController();
+
         SharedPreferences prefs = getDefaultSharedPreferences(this);
 
         initDebugAndNightlyDefaults(prefs);
 
-        String theme = SettingsDAO.getTheme(prefs);
-        applySystemNightMode(theme);
+        applySystemNightMode(SettingsDAO.getTheme(prefs));
 
+        mDataModel = DataModel.getDataModel();
         mDataModel.init(prefs);
+
         UiDataModel.getUiDataModel().init(prefs);
+
+        Controller controller = Controller.getController();
         controller.init(this, prefs);
         controller.addEventTracker(new LogEventTracker());
         controller.updateShortcuts();
@@ -106,17 +106,16 @@ public class DeskClockApplication extends Application implements Application.Act
 
     private void initDebugAndNightlyDefaults(@NonNull SharedPreferences prefs) {
         if (!prefs.contains(KEY_ACCENT_COLOR)) {
-            if (BuildConfig.IS_DEBUG_BUILD) {
+            if (Utils.isDebugBuild()) {
                 prefs.edit().putString(KEY_ACCENT_COLOR, RED_ACCENT_COLOR).apply();
-            } else if (BuildConfig.IS_NIGHTLY_BUILD) {
+            } else if (Utils.isNightlyBuild()) {
                 prefs.edit().putString(KEY_ACCENT_COLOR, PURPLE_ACCENT_COLOR).apply();
             }
         }
 
         if (!prefs.contains(KEY_LANGUAGE_CODE)) {
-            if (BuildConfig.IS_DEBUG_BUILD || BuildConfig.IS_NIGHTLY_BUILD) {
+            if (Utils.isDebugBuild() || Utils.isNightlyBuild()) {
                 prefs.edit().putString(KEY_LANGUAGE_CODE, DEBUG_LANGUAGE_CODE).apply();
-                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(DEBUG_LANGUAGE_CODE));
             }
         }
     }
@@ -130,7 +129,7 @@ public class DeskClockApplication extends Application implements Application.Act
     }
 
     public static Context getAppContext() {
-        return sInstance;
+        return sInstance; // fork: null before the app has started, as in a backup, which LogUtils expects
     }
 
     /**
@@ -138,23 +137,15 @@ public class DeskClockApplication extends Application implements Application.Act
      */
     public static SharedPreferences getDefaultSharedPreferences(@NonNull Context context) {
         final Context appContext = context.getApplicationContext();
-        final Context storageContext;
+        final Context storageContext = appContext.createDeviceProtectedStorageContext();
 
-        if (SdkUtils.isAtLeastAndroid7()) {
-            // All N devices have split storage areas. Migrate the existing preferences into the new
-            // device encrypted storage area if that has not yet occurred.
-            storageContext = appContext.createDeviceProtectedStorageContext();
-            final String name = appContext.getPackageName() + "_preferences";
-            final String prefsFilename = storageContext.getDataDir() + "/shared_prefs/" + name + ".xml";
-            final File prefs = new File(Objects.requireNonNull(Uri.parse(prefsFilename).getPath()));
+        final String name = appContext.getPackageName() + "_preferences";
+        final File prefs = new File(storageContext.getDataDir(), "shared_prefs/" + name + ".xml");
 
-            if (!prefs.exists()) {
-                if (!storageContext.moveSharedPreferencesFrom(appContext, name)) {
-                    LogUtils.wtf("Failed to migrate shared preferences");
-                }
+        if (!prefs.exists()) {
+            if (!storageContext.moveSharedPreferencesFrom(appContext, name)) {
+                LogUtils.wtf("Failed to migrate shared preferences");
             }
-        } else {
-            storageContext = appContext;
         }
 
         return PreferenceManager.getDefaultSharedPreferences(storageContext);

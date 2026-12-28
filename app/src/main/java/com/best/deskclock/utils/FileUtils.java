@@ -152,21 +152,25 @@ public class FileUtils {
     /**
      * Opens a file picker allowing the user to select either a font file or an image file.
      *
-     * @param launcher   The ActivityResultLauncher used to start the document picker.
-     * @param isFontFile True to filter for font files, false to filter for image files.
+     * @param launcher         The ActivityResultLauncher used to start the document picker.
+     * @param isFontFile       True to filter for font files, false to filter for image files.
+     * @param isFadeTransition Whether fade transitions are enabled.
      */
-    public static void selectFile(@NonNull ActivityResultLauncher<Intent> launcher, boolean isFontFile) {
+    public static void selectFile(@NonNull Context context, @NonNull ActivityResultLauncher<Intent> launcher, boolean isFontFile,
+                                  boolean isFadeTransition) {
+
         final String type = isFontFile ? "*/*" : "image/*";
         final String[] mimeTypes = isFontFile
             ? new String[]{"application/x-font-ttf", "application/x-font-otf", "font/ttf", "font/otf"}
             : new String[]{"image/jpeg", "image/png"};
 
-        launcher.launch(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+        final Intent selectFileIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(type)
-            .putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-        );
+            .putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+
+        launcher.launch(selectFileIntent, ThemeUtils.getFadeActivityOptions(context, isFadeTransition));
     }
 
     /**
@@ -178,15 +182,17 @@ public class FileUtils {
      * @param path        The absolute path of the file to delete.
      * @param isFontFile  True if the deleted file is a font, false if it is an image.
      */
-    public static void deleteCustomFile(@NonNull Context context, int accentStyle, @Nullable Typeface font, @NonNull String path,
-                                        boolean isFontFile) {
+    public static void deleteCustomFile(@NonNull Context context, int accentStyle, @Nullable Typeface font, @NonNull String languageCode,
+                                        @NonNull String path, boolean isFontFile) {
 
         AppExecutors.getBackgroundPool().execute(() -> {
             clearFile(path);
 
-            AppExecutors.getMainThread().post(() -> CustomToast.show(context.getApplicationContext(), accentStyle, font, isFontFile
-                ? R.string.custom_font_toast_message_deleted
-                : R.string.background_image_toast_message_deleted)
+            AppExecutors.getMainThread().post(() -> CustomToast.show(context.getApplicationContext(), accentStyle, font, languageCode,
+                isFontFile
+                    ? R.string.custom_font_toast_message_deleted
+                    : R.string.background_image_toast_message_deleted
+                )
             );
         });
     }
@@ -237,6 +243,25 @@ public class FileUtils {
                 }
             }
         }
+    }
+
+    /**
+     * Returns the file used to store a local copy of the specified ringtone in device-protected storage,
+     * making it accessible before the user unlocks the device.
+     *
+     * @param context the context used to access device-protected storage
+     * @param uri the ringtone URI used to generate the file name
+     * @return the file corresponding to the ringtone's local copy
+     */
+    @NonNull
+    public static File getLocalRingtoneFile(@NonNull Context context, @NonNull Uri uri) {
+        Context safeContext = Utils.getSafeStorageContext(context);
+
+        Uri stableUri = uri.buildUpon().clearQuery().build();
+        String safeTitle = stableUri.toString().replaceAll("[^a-zA-Z0-9.\\-]", "_");
+        String filename = FILE_SYSTEM_RINGTONE + safeTitle;
+
+        return new File(safeContext.getFilesDir(), filename);
     }
 
     /**

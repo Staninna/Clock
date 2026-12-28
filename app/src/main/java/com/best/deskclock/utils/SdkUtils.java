@@ -20,14 +20,6 @@ public class SdkUtils {
     }
 
     /**
-     * @return {@code true} if the API version is greater than or equal to 24 (Nougat).
-     * {@code false} otherwise.
-     */
-    public static boolean isAtLeastAndroid7() {
-        return isAtLeastVersion(Build.VERSION_CODES.N);
-    }
-
-    /**
      * @return {@code true} if the API version is greater than or equal to 25 (Nougat - Android 7.1).
      * {@code false} otherwise.
      */
@@ -97,6 +89,13 @@ public class SdkUtils {
      */
     public static boolean isBeforeAndroid12() {
         return !isAtLeastAndroid12();
+    }
+
+    /**
+     * @return {@code true} if the API version is before 32 (Snow Cone v2). {@code false} otherwise.
+     */
+    public static boolean isAtLeastAndroid12_v2() {
+        return isAtLeastVersion(Build.VERSION_CODES.S_V2);
     }
 
     /**

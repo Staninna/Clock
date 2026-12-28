@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.best.deskclock.R;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.databinding.AlarmItemBinding;
 import com.best.deskclock.provider.Alarm;
@@ -35,7 +36,6 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
     private static final String PAYLOAD_UPDATE_BACKGROUND = "PAYLOAD_UPDATE_BACKGROUND";
     private static final String PAYLOAD_UPDATE_SETTINGS = "PAYLOAD_UPDATE_SETTINGS";
-    private static final String PAYLOAD_UPDATE_SYNC_ICON = "PAYLOAD_UPDATE_SYNC_ICON";
 
     private UiConfig.Fonts mFonts;
     private final UiConfig.DateFormat mDateFormat;
@@ -51,6 +51,7 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
     private boolean mIs24HourMode;
     private CharSequence mFormat12;
     private CharSequence mFormat24;
+    private final AlarmTimeQuery.TimeWords mTimeWords;
     private final SimpleDateFormat mDateFormatNoYear;
     private final SimpleDateFormat mDateFormatWithYear;
     private final boolean mUseExpressiveBackground;
@@ -82,26 +83,23 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
         if (mUseExpressiveBackground) {
             // Phone in portrait mode: generate the 4 expressive shapes with their ripple effect
-            mBgSingle = ThemeUtils.rippleDrawable(context,
-                ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                    cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 0, 1)).getConstantState();
-            mBgTop = ThemeUtils.rippleDrawable(context,
-                ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                    cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 0, 3)).getConstantState();
-            mBgMiddle = ThemeUtils.rippleDrawable(context,
-                ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                    cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 1, 3)).getConstantState();
-            mBgBottom = ThemeUtils.rippleDrawable(context,
-                ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                    cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 2, 3)).getConstantState();
+            mBgSingle = ThemeUtils.rippleDrawable(
+                ThemeUtils.expressiveCardBackground(context, cardStyle, 0, 1), cardStyle.rippleColorPrimary()).getConstantState();
+            mBgTop = ThemeUtils.rippleDrawable(
+                ThemeUtils.expressiveCardBackground(context, cardStyle, 0, 3), cardStyle.rippleColorPrimary()).getConstantState();
+            mBgMiddle = ThemeUtils.rippleDrawable(
+                ThemeUtils.expressiveCardBackground(context, cardStyle, 1, 3), cardStyle.rippleColorPrimary()).getConstantState();
+            mBgBottom = ThemeUtils.rippleDrawable(
+                ThemeUtils.expressiveCardBackground(context, cardStyle, 2, 3), cardStyle.rippleColorPrimary()).getConstantState();
             mBgStandard = null;
         } else {
             // Tablet / Landscape: all cards are standard
-            mBgStandard = ThemeUtils.rippleDrawable(
-                context, ThemeUtils.cardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                    cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode())).getConstantState();
+            mBgStandard = ThemeUtils.rippleDrawable(ThemeUtils.cardBackground(context, cardStyle), cardStyle.rippleColorPrimary())
+                .getConstantState();
             mBgSingle = mBgTop = mBgMiddle = mBgBottom = null;
         }
+
+        mTimeWords = AlarmTimeQuery.TimeWords.of(dateConfig.locale(), context.getString(R.string.hours_label));
 
         generateTimeFormats();
     }
@@ -146,8 +144,6 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
                 holder.bind(itemHolder);
             } else if (payloads.contains(PAYLOAD_UPDATE_BACKGROUND)) {
                 holder.updateBackground();
-            } else if (payloads.contains(PAYLOAD_UPDATE_SYNC_ICON)) {
-                holder.updateSyncIcon();
             }
         } else {
             super.onBindViewHolder(holder, position, payloads);
@@ -220,8 +216,6 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
 
         mAllItems = new ArrayList<>(items);
 
-        updateSyncedLabels();
-
         applyFilter(mCurrentQuery);
     }
 
@@ -239,9 +233,11 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
             mItems = new ArrayList<>();
 
             String cleanedQuery = Utils.removeSpecialCharacters(query).toLowerCase(mDateFormat.locale());
+            final AlarmTimeQuery timeQuery = AlarmTimeQuery.parse(query, mTimeWords);
 
             for (AlarmItemHolder holder : mAllItems) {
-                if (holder.cleanedLabel.contains(cleanedQuery)) {
+                if (holder.cleanedLabel.contains(cleanedQuery)
+                    || (timeQuery != null && timeQuery.matchesTime(holder.item.hour, holder.item.minutes, mIs24HourMode))) {
                     mItems.add(holder);
                 }
             }
@@ -259,42 +255,21 @@ public class AlarmAdapter extends RecyclerView.Adapter<AlarmItemViewHolder> {
             mItems.remove(position);
             notifyItemRemoved(position);
         }
-
-        String removedLabel = itemHolder.item != null ? itemHolder.item.label : null;
-        boolean wasSynced = removedLabel != null && mSyncedLabels.contains(removedLabel);
-
-        updateSyncedLabels();
-
-        if (wasSynced && !mSyncedLabels.contains(removedLabel)) {
-            for (int i = 0; i < mItems.size(); i++) {
-                Alarm alarm = mItems.get(i).item;
-                if (alarm != null && removedLabel.equals(alarm.label)) {
-                    notifyItemChanged(i, PAYLOAD_UPDATE_SYNC_ICON);
-                }
-            }
-        }
-    }
-
-    private void updateSyncedLabels() {
-        mSyncedLabels.clear();
-
-        Set<String> seenLabels = new HashSet<>();
-
-        for (AlarmItemHolder holder : mAllItems) {
-            Alarm alarm = holder.item;
-            if (alarm != null && alarm.syncByLabel && alarm.label != null && !alarm.label.trim().isEmpty()) {
-                // Mark the label as synced once it has been seen at least twice.
-                if (!seenLabels.add(alarm.label)) {
-                    mSyncedLabels.add(alarm.label);
-                }
-            }
-        }
     }
 
     public boolean isAlarmSynced(@NonNull Alarm alarm) {
         return alarm.syncByLabel
             && alarm.label != null
             && mSyncedLabels.contains(alarm.label);
+    }
+
+    public void setSyncedLabels(@NonNull Set<String> labels) {
+        if (mSyncedLabels.equals(labels)) {
+            return;
+        }
+
+        mSyncedLabels.clear();
+        mSyncedLabels.addAll(labels);
     }
 
     public void swapItems(int fromPosition, int toPosition) {

@@ -50,7 +50,6 @@ import com.best.deskclock.dialogfragment.VibrationPatternDialogFragment;
 import com.best.deskclock.dialogfragment.VibrationStartDelayDialogFragment;
 import com.best.deskclock.dialogfragment.VolumeCrescendoDurationDialogFragment;
 import com.best.deskclock.provider.Alarm;
-import com.best.deskclock.provider.ClockContract;
 import com.best.deskclock.ringtone.RingtonePickerActivity;
 import com.best.deskclock.settings.custompreference.AlarmMathHardnessLevelPreference;
 import com.best.deskclock.settings.custompreference.AlarmNotificationReminderPreference;
@@ -63,6 +62,7 @@ import com.best.deskclock.settings.custompreference.VibrationStartDelayPreferenc
 import com.best.deskclock.settings.custompreference.VolumeCrescendoDurationPreference;
 import com.best.deskclock.uicomponents.CustomDialog;
 import com.best.deskclock.uicomponents.toast.CustomToast;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.FileUtils;
 import com.best.deskclock.utils.LogUtils;
@@ -73,7 +73,9 @@ import com.best.deskclock.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -187,9 +189,10 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
             }
 
             final Context appContext = requireContext().getApplicationContext();
+            final SharedPreferences prefs = getPrefs();
             final int style = getAccentStyle();
             final Typeface font = getGeneralTypeface();
-            final SharedPreferences prefs = getPrefs();
+            final String languageCode = getLanguageCode();
 
             // Take persistent permission
             appContext.getContentResolver().takePersistableUriPermission(sourceUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -214,9 +217,9 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
 
                 AppExecutors.getMainThread().post(() -> {
                     if (copiedUri != null) {
-                        CustomToast.show(appContext, style, font, R.string.custom_font_toast_message_selected);
+                        CustomToast.show(appContext, style, font, languageCode, R.string.custom_font_toast_message_selected);
                     } else {
-                        CustomToast.show(appContext, style, font, R.string.font_message_error);
+                        CustomToast.show(appContext, style, font, languageCode, R.string.font_message_error);
                     }
 
                     if (!isAdded() || mAlarmFontPref == null) {
@@ -501,6 +504,7 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
                     || backgroundImageHidden|| lockHidden) {
 
                     final int alarmVolume = mAudioManager.getStreamVolume(AudioManager.STREAM_ALARM);
+                    final String languageCode = getLanguageCode();
 
                     AppExecutors.getDiskIO().execute(() -> {
                         List<Alarm> currentAlarms = Alarm.getAlarms(cr, null);
@@ -629,8 +633,8 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
                         }
 
                         if (imageDeleted) {
-                            AppExecutors.getMainThread().post(() -> CustomToast.show(
-                                appContext, getAccentStyle(), getGeneralTypeface(), R.string.background_image_toast_message_deleted)
+                            AppExecutors.getMainThread().post(() -> CustomToast.show(appContext, getAccentStyle(), getGeneralTypeface(),
+                                languageCode, R.string.background_image_toast_message_deleted)
                             );
                         }
                     });
@@ -718,8 +722,10 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
             case KEY_ALARM_FONT -> selectCustomFile(mAlarmFontPref, fontPickerLauncher, SettingsDAO.getAlarmFont(getPrefs()),
                 KEY_ALARM_FONT, true, false, null);
 
-            case KEY_DEFAULT_ALARM_RINGTONE ->
-                startActivity(RingtonePickerActivity.createAlarmRingtonePickerIntentForSettings(requireContext()));
+            case KEY_DEFAULT_ALARM_RINGTONE -> {
+                final Intent ringtonePickerIntent = RingtonePickerActivity.createAlarmRingtonePickerIntentForSettings(requireContext());
+                ThemeUtils.startActivityWithFadeTransition(requireContext(), ringtonePickerIntent, isFadeTransitionEnabled());
+            }
         }
 
         return true;
@@ -785,9 +791,7 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
             case KEY_SHAKE_INTENSITY -> mHasAccelerometer && !mShakeActionPref.getValue().equals(mActionNothing);
 
             case KEY_DEFAULT_ALARM_CATEGORY -> {
-                boolean hasCustomCategories = mDefaultCategoryPref != null
-                    && mDefaultCategoryPref.getEntries() != null
-                    && mDefaultCategoryPref.getEntries().length > 1;
+                boolean hasCustomCategories = mDefaultCategoryPref.getEntries() != null && mDefaultCategoryPref.getEntries().length > 1;
                 yield mEnableAlarmSortingByCategoryPref.isChecked() && hasCustomCategories;
             }
 
@@ -936,57 +940,47 @@ public class AlarmSettingsFragment extends BaseSettingsScreenFragment
         ContentResolver cr = appContext.getContentResolver();
 
         AppExecutors.getDiskIO().execute(() -> {
+            LinkedHashMap<Long, String> categories = Alarm.getCategories(cr);
             List<CharSequence> entriesList = new ArrayList<>();
             List<CharSequence> valuesList = new ArrayList<>();
 
             // Add the "Default" category in the first position
             entriesList.add(appContext.getString(R.string.label_default));
-            valuesList.add(String.valueOf(Alarm.DEFAULT_CATEGORY_ID));
+            valuesList.add(String.valueOf(CategoryUtils.DEFAULT_CATEGORY_ID));
 
-            // Retrieve custom categories
-            try (Cursor cursor = cr.query(
-                ClockContract.CategoryColumns.CONTENT_URI,
-                new String[]{ClockContract.CategoryColumns._ID, ClockContract.CategoryColumns.NAME},
-                null,
-                null,
-                ClockContract.CategoryColumns.SORT_ORDER + " ASC"
-            )) {
-                if (cursor != null && cursor.moveToFirst()) {
-                    int idIndex = cursor.getColumnIndexOrThrow(ClockContract.CategoryColumns._ID);
-                    int nameIndex = cursor.getColumnIndexOrThrow(ClockContract.CategoryColumns.NAME);
-
-                    do {
-                        entriesList.add(cursor.getString(nameIndex));
-                        valuesList.add(String.valueOf(cursor.getLong(idIndex)));
-                    } while (cursor.moveToNext());
-                }
+            // Add custom categories.
+            for (Map.Entry<Long, String> entry : categories.entrySet()) {
+                entriesList.add(entry.getValue());
+                valuesList.add(String.valueOf(entry.getKey()));
             }
 
             AppExecutors.getMainThread().post(() -> {
-                if (isAdded() && entriesList.size() > 1) {
-                    CharSequence[] entries = entriesList.toArray(new CharSequence[0]);
-                    CharSequence[] entryValues = valuesList.toArray(new CharSequence[0]);
+                if (!isAdded() || entriesList.size() <= 1) {
+                    return;
+                }
 
-                    mDefaultCategoryPref.setEntries(entries);
-                    mDefaultCategoryPref.setEntryValues(entryValues);
+                CharSequence[] entries = entriesList.toArray(new CharSequence[0]);
+                CharSequence[] entryValues = valuesList.toArray(new CharSequence[0]);
 
-                    // If the category no longer exists, it reverts to "Default".
-                    String currentValue = mDefaultCategoryPref.getValue();
-                    boolean valueExists = false;
-                    for (CharSequence value : entryValues) {
-                        if (value.toString().equals(currentValue)) {
-                            valueExists = true;
-                            break;
-                        }
+                mDefaultCategoryPref.setEntries(entries);
+                mDefaultCategoryPref.setEntryValues(entryValues);
+
+                // If the category no longer exists, it reverts to "Default".
+                String currentValue = mDefaultCategoryPref.getValue();
+                boolean valueExists = false;
+                for (CharSequence value : entryValues) {
+                    if (value.toString().equals(currentValue)) {
+                        valueExists = true;
+                        break;
                     }
+                }
 
-                    if (!valueExists) {
-                        mDefaultCategoryPref.setValue(String.valueOf(Alarm.DEFAULT_CATEGORY_ID));
-                    }
+                if (!valueExists) {
+                    mDefaultCategoryPref.setValue(String.valueOf(CategoryUtils.DEFAULT_CATEGORY_ID));
+                }
 
-                    if (mEnableAlarmSortingByCategoryPref.isChecked()) {
-                        invalidatePreferencesVisibility();
-                    }
+                if (mEnableAlarmSortingByCategoryPref.isChecked()) {
+                    invalidatePreferencesVisibility();
                 }
             });
         });

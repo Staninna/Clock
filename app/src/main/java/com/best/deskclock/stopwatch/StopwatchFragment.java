@@ -360,6 +360,16 @@ public final class StopwatchFragment extends DeskClockFragment implements Runnab
                 right.setOnClickListener(v -> doShare());
             }
         }
+
+        left.setOnLongClickListener(v -> {
+            CustomTooltip.showAbove(v, getGeneralTypeface(), getDisplayMetrics(), left.getContentDescription().toString(), true);
+            return true;
+        });
+
+        right.setOnLongClickListener(v -> {
+            CustomTooltip.showAbove(v, getGeneralTypeface(), getDisplayMetrics(), right.getContentDescription().toString(), true);
+            return true;
+        });
     }
 
     @Override
@@ -406,8 +416,7 @@ public final class StopwatchFragment extends DeskClockFragment implements Runnab
         UiConfig.Screen screen = getScreenConfig();
 
         // Laps background
-        mBinding.lapsBackground.setBackground(ThemeUtils.cardBackground(requireContext(), screen.metrics(),
-            cardStyle.isBackgroundDisplayed(), cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode()));
+        mBinding.lapsBackground.setBackground(ThemeUtils.cardBackground(requireContext(), cardStyle));
 
         int standardMarginPx = (int) dpToPx(10, screen.metrics());
         int totalClearancePx = getFabClearancePx() + standardMarginPx;

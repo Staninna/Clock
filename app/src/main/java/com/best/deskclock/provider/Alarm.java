@@ -14,7 +14,6 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -30,15 +29,17 @@ import com.best.deskclock.R;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.utils.AlarmUtils;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TimeZone;
 
 public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
@@ -46,8 +47,6 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
      * Alarms start with an invalid id when it hasn't been saved to the database.
      */
     public static final long INVALID_ID = -1;
-
-    public static final long DEFAULT_CATEGORY_ID = 0;
 
     public static final Parcelable.Creator<Alarm> CREATOR = new Parcelable.Creator<>() {
         @NonNull
@@ -283,7 +282,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         this.mathHardnessLevel = DEFAULT_MATH_HARDNESS_LEVEL;
         this.lock = false;
         this.timeZone = "";
-        this.categoryIds = new long[]{DEFAULT_CATEGORY_ID};
+        this.categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
         this.taskName = "";
         this.taskUrl = "";
         this.disableDND = false;
@@ -398,7 +397,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         lock = c.getInt(LOCK_INDEX) == 1;
         timeZone = c.getString(TIMEZONE_INDEX);
         String categoriesStr = c.getString(CATEGORY_ID_INDEX);
-        categoryIds = parseCategoryIds(categoriesStr);
+        categoryIds = CategoryUtils.parseCategoryIds(categoriesStr);
         taskName = c.getString(TASK_NAME_INDEX);
         taskUrl = c.getString(TASK_URL_INDEX);
         disableDND = c.getInt(DISABLE_DND_INDEX) == 1;
@@ -411,7 +410,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         if (c.isNull(RINGTONE_INDEX)) {
             // Should we be saving this with the current ringtone or leave it null
             // so it changes when user changes default ringtone?
-            alert = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            alert = RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI;
         } else {
             alert = Uri.parse(c.getString(RINGTONE_INDEX));
         }
@@ -486,7 +485,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
         values.put(MATH_HARDNESS_LEVEL, mathHardnessLevel);
         values.put(LOCK, lock ? 1 : 0);
         values.put(TIMEZONE, timeZone);
-        values.put(CATEGORY_IDS, formatCategoryIds(categoryIds));
+        values.put(CATEGORY_IDS, CategoryUtils.formatCategoryIds(categoryIds));
         values.put(TASK_NAME, taskName);
         values.put(TASK_URL, taskUrl);
         values.put(DISABLE_DND, disableDND ? 1 : 0);
@@ -686,6 +685,26 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     }
 
     /**
+     * @return a set of labels for the synchronized alarms.
+     */
+    @NonNull
+    public static Set<String> getSyncedLabels(@NonNull ContentResolver resolver) {
+        Set<String> labels = new HashSet<>();
+
+        try (Cursor cursor = resolver.query(ClockProvider.SYNCED_LABELS_URI, null, null, null, null)) {
+            if (cursor != null) {
+                int index = cursor.getColumnIndexOrThrow(ClockContract.AlarmsColumns.LABEL);
+
+                while (cursor.moveToNext()) {
+                    labels.add(cursor.getString(index));
+                }
+            }
+        }
+
+        return labels;
+    }
+
+    /**
      * Retrieves all categories as a Map (ID -> Name) while preserving the sort order (ASC).
      */
     @NonNull
@@ -734,7 +753,7 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
      */
     public static void updateCategoryIds(@NonNull ContentResolver cr, long alarmId, long[] newCategoryIds) {
         ContentValues values = new ContentValues();
-        values.put(ClockContract.AlarmsColumns.CATEGORY_IDS, formatCategoryIds(newCategoryIds));
+        values.put(ClockContract.AlarmsColumns.CATEGORY_IDS, CategoryUtils.formatCategoryIds(newCategoryIds));
 
         Uri updateUri = ContentUris.withAppendedId(ClockContract.AlarmsColumns.CONTENT_URI, alarmId);
         cr.update(updateUri, values, null, null);
@@ -1194,49 +1213,6 @@ public final class Alarm implements Parcelable, ClockContract.AlarmsColumns {
     @NonNull
     public TimeZone getTimeZone() {
         return TextUtils.isEmpty(timeZone) ? TimeZone.getDefault() : TimeZone.getTimeZone(timeZone);
-    }
-
-    /**
-     * Converts the database string (e.g., ",0,5,") into an array [0, 5]
-     */
-    public static long[] parseCategoryIds(String dbString) {
-        if (TextUtils.isEmpty(dbString)) {
-            return new long[]{DEFAULT_CATEGORY_ID};
-        }
-
-        String[] parts = dbString.split(",");
-        List<Long> tempList = new ArrayList<>();
-
-        for (String part : parts) {
-            if (!part.isEmpty()) {
-                try {
-                    tempList.add(Long.parseLong(part));
-                } catch (NumberFormatException ignored) {}
-            }
-        }
-
-        long[] result = new long[tempList.size()];
-        for (int i = 0; i < tempList.size(); i++) {
-            result[i] = tempList.get(i);
-        }
-
-        return result;
-    }
-
-    /**
-     * Convert the array [0, 5] into a string for the database (e.g., ",0,5,").
-     */
-    public static String formatCategoryIds(long[] ids) {
-        if (ids == null || ids.length == 0) {
-            return "," + DEFAULT_CATEGORY_ID + ",";
-        }
-
-        StringBuilder sb = new StringBuilder(",");
-        for (long id : ids) {
-            sb.append(id).append(",");
-        }
-
-        return sb.toString();
     }
 
     @Override

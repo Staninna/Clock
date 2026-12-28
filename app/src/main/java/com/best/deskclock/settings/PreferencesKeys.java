@@ -25,7 +25,7 @@ public class PreferencesKeys {
     public static final String KEY_WIDGETS_SETTINGS = "key_widgets_settings";
     public static final String KEY_PERMISSIONS_MANAGEMENT = "key_permissions_management";
     public static final String KEY_BACKUP_RESTORE_PREFERENCES = "key_backup_restore_preferences";
-    public static final String KEY_WIDGET_COLOR_CATEGORY = "key_widget_color_category";
+    public static final String KEY_DISPLAY_OVERVIEW_SCREEN = "key_display_overview_screen";
 
     // ***********
     // ** ABOUT **
@@ -223,14 +223,54 @@ public class PreferencesKeys {
     public static final String KEY_TIMER_SHAKE_INTENSITY = "key_timer_shake_intensity";
     public static final String KEY_TIMER_FEATURES_TO_DISPLAY = "key_timer_features_to_display";
     public static final String KEY_SINGLE_TIMER_MODE = "key_single_timer_mode";
+    public static final String KEY_TIMER_SORTING_CATEGORY = "key_timer_sorting_category";
     public static final String KEY_SORT_TIMER = "key_sort_timer";
     public static final String KEY_TIMER_ORDER = "timerOrder";
+    public static final String KEY_ENABLE_TIMER_SORTING_BY_CATEGORY = "key_enable_timer_sorting_by_category";
+    public static final String KEY_DEFAULT_TIMER_CATEGORY = "key_default_timer_category";
+    public static final String KEY_SWITCH_TO_NEW_TIMER_CATEGORY = "key_switch_to_new_timer_category";
+    public static final String KEY_DISPLAY_ACTIVE_TIMER_BADGE = "key_display_active_timer_badge";
+    public static final String KEY_DELETE_TIMERS_WITH_CATEGORY = "key_delete_timers_with_category";
+    public static final String KEY_DISPLAY_TIMER_CATEGORY_NAVIGATION_BUTTONS = "key_display_timer_category_navigation_buttons";
     public static final String KEY_TIMER_ADD_TIME_BUTTON_VALUE = "key_timer_add_time_button_value";
     public static final String KEY_TIMER_REMOVE_TIME_BUTTON_VALUE = "key_timer_remove_time_button_value";
     public static final String KEY_TURN_ON_BACK_FLASH_FOR_EXPIRED_TIMER = "key_turn_on_back_flash_for_expired_timer";
     public static final String KEY_ENABLE_TIMER_PROXIMITY_SENSOR = "key_enable_timer_proximity_sensor";
     public static final String KEY_TIMER_LIVE_UPDATE_NOTIFICATIONS = "key_timer_live_update_notifications";
     public static final String KEY_TIMER_METRIC_NOTIFICATIONS = "key_timer_metric_notifications";
+
+    // ***************
+    // ** TIMER DAO **
+    // ***************
+
+    public static final String TIMER_IDS = "timers_list";
+    public static final String NEXT_TIMER_ID = "next_timer_id";
+    public static final String STATE = "timer_state_";
+    public static final String LENGTH = "timer_setup_timet_";
+    public static final String TOTAL_LENGTH = "timer_original_timet_";
+    public static final String LAST_START_TIME = "timer_start_time_";
+    public static final String LAST_WALL_CLOCK_TIME = "timer_wall_clock_time_";
+    public static final String REMAINING_TIME = "timer_time_left_";
+    public static final String LABEL = "timer_label_";
+    public static final String BUTTON_TIME = "timer_button_time_";
+    public static final String BUTTON_REMOVE_TIME = "timer_button_remove_time_";
+    public static final String TIMER_RINGTONE = "timer_ringtone_";
+    public static final String AUTO_SILENCE = "timer_auto_silence_";
+    public static final String VOLUME_CRESCENDO = "timer_volume_crescendo_";
+    public static final String VIBRATE = "timer_vibrate_";
+    public static final String VIBRATION_PATTERN = "timer_vibration_pattern_";
+    public static final String FLASH_ON = "timer_flash_on_";
+    public static final String TURN_OFF_MEDIA = "timer_turn_off_media_";
+    public static final String DELETE_AFTER_USE = "timer_delete_after_use_";
+    public static final String CATEGORY_IDS = "timer_category_ids_";
+
+    // ************************
+    // ** TIMER CATEGORY DAO **
+    // ************************
+
+    public static final String TIMER_CATEGORY_IDS = "timer_categories_list";
+    public static final String NEXT_TIMER_CATEGORY_ID = "next_timer_category_id";
+    public static final String TIMER_CATEGORY_NAME = "timer_category_name_";
 
     // *********************************
     // ** TIMER DISPLAY CUSTOMIZATION **
@@ -271,6 +311,17 @@ public class PreferencesKeys {
     public static final String KEY_SW_MISCELLANEOUS_CATEGORY = "key_sw_miscellaneous_category";
     public static final String KEY_SW_LIVE_UPDATE_NOTIFICATIONS = "key_sw_live_update_notifications";
     public static final String KEY_SW_METRIC_NOTIFICATIONS = "key_sw_metric_notifications";
+
+    // *******************
+    // ** STOPWATCH DAO **
+    // *******************
+
+    public static final String SW_STATE = "sw_state";
+    public static final String SW_LAST_START_TIME = "sw_start_time";
+    public static final String SW_LAST_WALL_CLOCK_TIME = "sw_wall_clock_time";
+    public static final String SW_ACCUMULATED_TIME = "sw_accum_time";
+    public static final String SW_LAP_COUNT = "sw_lap_num";
+    public static final String SW_LAP_ACCUMULATED_TIME = "sw_lap_time_";
 
     // *****************
     // ** SCREENSAVER **
@@ -317,6 +368,7 @@ public class PreferencesKeys {
     public static final String KEY_SHOW_LOCKSCREEN_PERMISSION = "key_show_lockscreen_permission";
     public static final String KEY_DND_PERMISSION = "key_dnd_permission";
     public static final String KEY_COVER_SCREEN_PERMISSION = "key_cover_screen_permission";
+    public static final String KEY_MOTOROLA_COVER_SCREEN_ACCESS = "key_motorola_cover_screen_access";
     public static final String KEY_ENABLE_FOREGROUND_SERVICE = "key_enable_foreground_service";
 
     // **********************
@@ -337,6 +389,7 @@ public class PreferencesKeys {
     public static final String KEY_ANALOG_WIDGET_CLOCK_DIAL = "key_analog_widget_clock_dial";
     public static final String KEY_ANALOG_WIDGET_WITH_SECOND_HAND = "key_analog_widget_with_second_hand";
     public static final String KEY_ANALOG_WIDGET_CLOCK_SECOND_HAND = "key_analog_widget_clock_second_hand";
+    public static final String KEY_WIDGET_COLOR_CATEGORY = "key_widget_color_category";
     public static final String KEY_ANALOG_WIDGET_DEFAULT_DIAL_COLOR = "key_analog_widget_default_dial_color";
     public static final String KEY_ANALOG_WIDGET_CUSTOM_DIAL_COLOR = "key_analog_widget_custom_dial_color";
     public static final String KEY_ANALOG_WIDGET_DEFAULT_HOUR_HAND_COLOR = "key_analog_widget_default_hour_hand_color";

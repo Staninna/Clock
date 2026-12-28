@@ -21,7 +21,6 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
-import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -31,7 +30,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -44,6 +42,7 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.TooltipCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Pair;
@@ -63,7 +62,6 @@ import com.best.deskclock.data.Weekdays;
 import com.best.deskclock.data.WidgetDAO;
 import com.best.deskclock.databinding.AlarmEditBottomSheetBinding;
 import com.best.deskclock.databinding.DeskClockBinding;
-import com.best.deskclock.dialogfragment.AlarmCategoryDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmDelayPickerDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmMathHardnessLevelDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmMissedRepeatLimitDialogFragment;
@@ -72,6 +70,7 @@ import com.best.deskclock.dialogfragment.AlarmTaskDialogFragment;
 import com.best.deskclock.dialogfragment.AlarmVolumeDialogFragment;
 import com.best.deskclock.dialogfragment.AutoSilenceDurationDialogFragment;
 import com.best.deskclock.dialogfragment.BlurIntensityDialogFragment;
+import com.best.deskclock.dialogfragment.CategorySelectionDialogFragment;
 import com.best.deskclock.dialogfragment.DatePickerDialogFragment;
 import com.best.deskclock.dialogfragment.LabelDialogFragment;
 import com.best.deskclock.dialogfragment.MaterialTimePickerDialogFragment;
@@ -83,7 +82,6 @@ import com.best.deskclock.dialogfragment.VolumeCrescendoDurationDialogFragment;
 import com.best.deskclock.events.Events;
 import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
-import com.best.deskclock.provider.ClockContract;
 import com.best.deskclock.ringtone.RingtonePickerActivity;
 import com.best.deskclock.settings.AlarmDisplayPreviewActivity;
 import com.best.deskclock.uicomponents.CustomDialog;
@@ -92,6 +90,7 @@ import com.best.deskclock.uicomponents.toast.CustomToast;
 import com.best.deskclock.uidata.UiConfig;
 import com.best.deskclock.uidata.UiDataModel;
 import com.best.deskclock.utils.AlarmUtils;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.ClockUtils;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.FileUtils;
@@ -108,16 +107,21 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonGroup;
+import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.timepicker.MaterialTimePicker;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TimeZone;
 
 public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
@@ -138,7 +142,10 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private AlarmEditBottomSheetBinding mBinding;
     private boolean mIsFadeTransition;
     private SharedPreferences mPrefs;
+    private boolean mHasVibrator;
+    private boolean mHasBackFlash;
     private UiConfig.CardStyle mCardStyleConfig;
+    private String mLanguagecode;
     private Locale mLocale;
     private Typeface mGeneralTypeface;
     private Typeface mAlarmFont;
@@ -146,11 +153,30 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private boolean mIsVibrationEnabled;
     private int mAccentStyle;
     private DisplayMetrics mDisplayMetrics;
+    private Integer mNoBackGroundColor;
     private DataModel mDataModel;
     private UiDataModel mUiDataModel;
+    private Set<String> mAlarmFeaturesToDisplay;
     private Alarm mAlarm;
     private Alarm mOriginalAlarm;
     private AlarmUpdateHandler mAlarmUpdateHandler;
+
+    private View mAlarmLockView;
+    private MaterialSwitch mUnlockAlarmOnOff;
+    private MaterialButtonGroup mAlarmLockButtonGroup;
+    private MaterialButton mLockDuplicateButton;
+    private MaterialButton mLockPreviewButton;
+
+    private MaterialButton[] mDayButtons;
+    private List<Integer> mWeekdays;
+    private MaterialButtonToggleGroup.OnButtonCheckedListener mDaysOfWeekCheckedListener;
+    private boolean mUpdatingDaysOfWeekButtons;
+    private int mDaySelectedTextColor;
+    private int mDayUnselectedTextColor;
+    private ColorStateList mDaySelectedStrokeColor;
+    private ColorStateList mDayUnselectedStrokeColor;
+    private ColorStateList mDaySelectedBackgroundTint;
+    private ColorStateList mDayUnselectedBackgroundTint;
 
     private Drawable mDeleteAlarmAfterUseDrawableStart;
     private Drawable mDeleteAlarmAfterUseDrawableEnd;
@@ -237,9 +263,10 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
                 AppExecutors.getMainThread().post(() -> {
                     if (copiedUri != null) {
-                        CustomToast.show(appContext, mAccentStyle, mGeneralTypeface, R.string.background_image_toast_message_selected);
+                        CustomToast.show(
+                            appContext, mAccentStyle, mGeneralTypeface, mLanguagecode, R.string.background_image_toast_message_selected);
                     } else {
-                        CustomToast.show(appContext, mAccentStyle, mGeneralTypeface, R.string.image_message_error);
+                        CustomToast.show(appContext, mAccentStyle, mGeneralTypeface, mLanguagecode, R.string.image_message_error);
                     }
 
                     if (!isAdded() || mBinding == null) {
@@ -249,7 +276,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                     if (copiedUri != null) {
                         bindAlarmBackgroundImage();
                         bindBlurIntensity();
-                        updateFourthGroup();
+                        updateFifthGroup();
                     }
                 });
             });
@@ -262,11 +289,15 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mIsNewAlarm = requireArguments().getBoolean(ARG_IS_NEW_ALARM, false);
 
         mPrefs = getDefaultSharedPreferences(requireContext());
+        mHasVibrator = DeviceUtils.hasVibrator(requireContext());
+        mHasBackFlash = DeviceUtils.hasBackFlash(requireContext());
+        mAlarmFeaturesToDisplay = SettingsDAO.getAlarmFeaturesToDisplay(mPrefs);
         mIsVibrationEnabled = SettingsDAO.isVibrationsEnabled(mPrefs);
-        mIsFadeTransition = SettingsDAO.isFadeTransitionsEnabled(mPrefs);
+        mIsFadeTransition = SettingsDAO.isFadeTransitionEnabled(mPrefs);
         mGeneralTypeface = ThemeUtils.loadFont(SettingsDAO.getGeneralFont(mPrefs));
         mAlarmFont = ThemeUtils.loadFont(SettingsDAO.getAlarmFont(mPrefs));
         mAlarmBoldTypeface = ThemeUtils.boldTypeface(SettingsDAO.getAlarmFont(mPrefs));
+        mDisplayMetrics = getResources().getDisplayMetrics();
 
         mAccentStyle = ThemeUtils.getAccentStyle(requireContext(),
             SettingsDAO.isAutoNightAccentColorEnabled(mPrefs),
@@ -276,13 +307,26 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mCardStyleConfig = new UiConfig.CardStyle(
             SettingsDAO.isCardBackgroundDisplayed(mPrefs),
             SettingsDAO.isCardBorderDisplayed(mPrefs),
-            SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE)
+            SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE),
+            dpToPx(4, mDisplayMetrics),
+            dpToPx(18, mDisplayMetrics),
+            MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorSurface, Color.BLACK),
+            MaterialColors.getColor(requireContext(), android.R.attr.colorBackground, Color.BLACK),
+            Color.BLACK,
+            ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.ripple_color_primary)),
+            (int) dpToPx(2, mDisplayMetrics),
+            MaterialColors.getColor(requireContext(), androidx.appcompat.R.attr.colorPrimary, Color.BLACK)
         );
 
+        mNoBackGroundColor = MaterialColors.getColor(
+            requireContext(), com.google.android.material.R.attr.colorSurfaceContainerLowest, Color.BLACK);
+
+        initializeDayButtonColors();
+
+        mLanguagecode = SettingsDAO.getLanguageCode(mPrefs);
         mLocale = Utils.getLocaleFromContext(requireContext());
         mDataModel = DataModel.getDataModel();
         mUiDataModel = UiDataModel.getUiDataModel();
-        mDisplayMetrics = getResources().getDisplayMetrics();
 
         mDeleteAlarmAfterUseDrawableStart = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_clear);
         mDeleteAlarmAfterUseDrawableEnd = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_selector_checkbox);
@@ -311,6 +355,23 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     @Override
     public void onDestroyView() {
         mAlarmUpdateHandler = null;
+
+        if (mDaysOfWeekCheckedListener != null && mBinding != null) {
+            mBinding.repeatDaysGroup.removeOnButtonCheckedListener(mDaysOfWeekCheckedListener);
+        }
+
+        mAlarmLockView = null;
+        mUnlockAlarmOnOff = null;
+        mAlarmLockButtonGroup = null;
+        mLockDuplicateButton = null;
+        mLockPreviewButton = null;
+
+        mDayButtons = null;
+        mWeekdays = null;
+        mDaysOfWeekCheckedListener = null;
+
+        mDeleteAlarmAfterUseDrawableStart = null;
+        mDeleteAlarmAfterUseDrawableEnd = null;
 
         mBinding = null;
 
@@ -384,21 +445,20 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         ThemeUtils.applyFontToTextViews(mBinding.getRoot(), mGeneralTypeface);
 
         if (mAlarm.lock) {
-            mBinding.alarmEditContentView.setVisibility(View.GONE);
-            mBinding.alarmButtonGroup.setVisibility(View.GONE);
+            mBinding.alarmEditContentView.setVisibility(GONE);
+            mBinding.alarmButtonGroup.setVisibility(GONE);
 
-            mBinding.alarmLockView.setVisibility(View.VISIBLE);
-            mBinding.alarmLockButtonGroup.setVisibility(View.VISIBLE);
+            inflateAlarmLockView();
+
+            mAlarmLockView.setVisibility(VISIBLE);
+            mAlarmLockButtonGroup.setVisibility(VISIBLE);
 
             bindUnlockAlarm();
             bindLockDuplicateButton();
             bindLockPreviewButton();
         } else {
-            mBinding.alarmLockView.setVisibility(View.GONE);
-            mBinding.alarmLockButtonGroup.setVisibility(View.GONE);
-
-            mBinding.alarmEditContentView.setVisibility(View.VISIBLE);
-            mBinding.alarmButtonGroup.setVisibility(View.VISIBLE);
+            mBinding.alarmEditContentView.setVisibility(VISIBLE);
+            mBinding.alarmButtonGroup.setVisibility(VISIBLE);
 
             bindAllAlarmSettings();
         }
@@ -460,9 +520,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         // Prevent the search bar from collapsing by ignoring the automatic menu invalidation
         // triggered when the bottom sheet is dismissed.
-        if (getActivity() instanceof DeskClock deskClock) {
-            deskClock.setIgnoreNextMenuInvalidation(true);
-        }
+        Utils.ignoreNextMenuInvalidation(getActivity());
 
         if (mActiveDialog != null && mActiveDialog.isShowing()) {
             mActiveDialog.dismiss();
@@ -473,44 +531,53 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindUnlockAlarm() {
-        mBinding.unlockAlarmOnOff.setBackground(ThemeUtils.cardBackground(requireContext(), mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(), mCardStyleConfig.isBorderDisplayed(), mCardStyleConfig.isAmoledDarkMode()));
-
-        mBinding.unlockAlarmOnOff.setChecked(mAlarm.lock);
-        mBinding.unlockAlarmOnOff.setOnCheckedChangeListener(null);
-
-        mBinding.unlockAlarmOnOff.setOnCheckedChangeListener((buttonView, isChecked) -> {
+        mUnlockAlarmOnOff.setBackground(ThemeUtils.cardBackground(requireContext(), mCardStyleConfig));
+        mUnlockAlarmOnOff.setOnCheckedChangeListener(null);
+        mUnlockAlarmOnOff.setChecked(mAlarm.lock);
+        mUnlockAlarmOnOff.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (!isChecked) {
                 Utils.performHapticFeedback(buttonView, mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
 
                 mAlarm.lock = false;
 
-                mBinding.alarmLockView.setVisibility(View.GONE);
-                mBinding.alarmLockButtonGroup.setVisibility(View.GONE);
+                mAlarmLockView.setVisibility(GONE);
+                mAlarmLockButtonGroup.setVisibility(GONE);
 
-                mBinding.alarmEditContentView.setVisibility(View.VISIBLE);
-                mBinding.alarmButtonGroup.setVisibility(View.VISIBLE);
+                mBinding.alarmEditContentView.setVisibility(VISIBLE);
+                mBinding.alarmButtonGroup.setVisibility(VISIBLE);
 
                 bindAllAlarmSettings();
+
+                updateAllGroupBackgrounds();
             }
         });
     }
 
     private void bindAllAlarmSettings() {
+        // Header
         bindClock();
         bindDaysOfWeekButtons();
+
+        // First group
         bindSelectedDate();
         bindPauseAlarm();
         bindTimeZone();
         bindFirstGroupSpace();
+
+        // Second group
         bindLabel();
         bindCategory();
         bindRingtone();
+
+        // Third group
         bindVibrator();
         bindVibrationPattern();
         bindFlash();
-        bindDisableDND();
         bindDeleteAlarmAfterUse();
+        bindDisableDND();
+        bindThirdGroupSpace();
+
+        // Fourth group
         bindAutoSilenceValue();
         bindSnoozeDurationValue();
         bindSnoozeDurationNote();
@@ -519,10 +586,16 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         bindCrescendoDuration();
         bindAlarmVolume();
         bindAlarmTask();
-        bindThirdGroupSpace();
+        bindFourthGroupSpace();
+
+        // Fifth group
         bindAlarmBackgroundImage();
         bindBlurIntensity();
+
+        // Sixth group
         bindLockAlarm();
+
+        // Bottom buttons
         bindDeleteButton();
         bindDuplicateButton();
         bindPreviewButton();
@@ -584,50 +657,63 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         });
     }
 
+
     private void bindDaysOfWeekButtons() {
-        LayoutInflater inflater = LayoutInflater.from(requireContext());
-        List<Integer> weekdays = SettingsDAO.getWeekdayOrder(mPrefs).getCalendarDays();
+        final List<Integer> weekdays = SettingsDAO.getWeekdayOrder(mPrefs).getCalendarDays();
 
-        mBinding.repeatDaysGroup.removeAllViews();
+        if (mDayButtons == null) {
+            mDayButtons = new MaterialButton[]{
+                mBinding.day1,
+                mBinding.day2,
+                mBinding.day3,
+                mBinding.day4,
+                mBinding.day5,
+                mBinding.day6,
+                mBinding.day7
+            };
+        }
 
-        final MaterialButton[] dayButtons = new MaterialButton[7];
+        if (mDaysOfWeekCheckedListener != null) {
+            mBinding.repeatDaysGroup.removeOnButtonCheckedListener(mDaysOfWeekCheckedListener);
+        }
 
         for (int i = 0; i < 7; i++) {
-            MaterialButton dayButton = (MaterialButton) inflater.inflate(R.layout.day_button, mBinding.repeatDaysGroup, false);
-            int weekday = weekdays.get(i);
-            String longWeekday = mUiDataModel.getLongWeekday(weekday);
+            final int weekday = weekdays.get(i);
+            final String longWeekday = mUiDataModel.getLongWeekday(weekday);
 
-            dayButton.setId(View.generateViewId());
+            MaterialButton dayButton = mDayButtons[i];
+
             dayButton.setTypeface(mGeneralTypeface);
             dayButton.setText(mUiDataModel.getShortWeekday(weekday));
             dayButton.setContentDescription(longWeekday);
             dayButton.setOnLongClickListener(v -> {
                 Utils.performHapticFeedback(v, mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+
                 CustomTooltip.showAbove(
                     v, mGeneralTypeface, mDisplayMetrics, FormattedTextUtils.capitalizeFirstLetter(longWeekday, mLocale), false);
+
                 return true;
             });
-
-            mBinding.repeatDaysGroup.addView(dayButton);
-            dayButtons[i] = dayButton;
-
-            boolean isChecked = mAlarm.daysOfWeek.isBitOn(weekday);
-
-            if (isChecked) {
-                mBinding.repeatDaysGroup.check(dayButton.getId());
-            }
-
-            updateDaysOfWeekButtonVisuals(dayButtons[i], isChecked);
         }
 
-        mBinding.repeatDaysGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            for (int i = 0; i < dayButtons.length; i++) {
-                if (dayButtons[i].getId() == checkedId) {
-                    Utils.performHapticFeedback(dayButtons[i], mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+        mWeekdays = weekdays;
 
-                    int weekday = weekdays.get(i);
+        mDaysOfWeekCheckedListener = (group, checkedId, isChecked) -> {
+            if (mUpdatingDaysOfWeekButtons) {
+                return;
+            }
+
+            for (int i = 0; i < mDayButtons.length; i++) {
+                if (mDayButtons[i].getId() == checkedId) {
+                    MaterialButton dayButton = mDayButtons[i];
+
+                    Utils.performHapticFeedback(dayButton, mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+
+                    int weekday = mWeekdays.get(i);
+
                     mAlarm.daysOfWeek = mAlarm.daysOfWeek.setBit(weekday, isChecked);
-                    updateDaysOfWeekButtonVisuals(dayButtons[i], isChecked);
+
+                    updateDaysOfWeekButtonVisuals(dayButton, isChecked);
 
                     if (!mAlarm.daysOfWeek.isRepeating()) {
                         mAlarm.pauseStartDate = 0;
@@ -635,14 +721,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                     }
 
                     if (mAlarm.daysOfWeek.getBits() == mOriginalAlarm.daysOfWeek.getBits()) {
-                        // If the user has set the days exactly as they were originally, restore the original date to undo the change
-                        // when saving the alarm.
                         mAlarm.year = mOriginalAlarm.year;
                         mAlarm.month = mOriginalAlarm.month;
                         mAlarm.day = mOriginalAlarm.day;
                     } else {
-                        // Otherwise, set the date to today.
-                        final Calendar now = Calendar.getInstance(mAlarm.getTimeZone());
+                        Calendar now = Calendar.getInstance(mAlarm.getTimeZone());
                         mAlarm.year = now.get(Calendar.YEAR);
                         mAlarm.month = now.get(Calendar.MONTH);
                         mAlarm.day = now.get(Calendar.DAY_OF_MONTH);
@@ -655,11 +738,24 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                     break;
                 }
             }
-        });
+        };
+
+        mBinding.repeatDaysGroup.addOnButtonCheckedListener(mDaysOfWeekCheckedListener);
+
+        mUpdatingDaysOfWeekButtons = true;
+
+        for (int i = 0; i < 7; i++) {
+            boolean isChecked = mAlarm.daysOfWeek.isBitOn(mWeekdays.get(i));
+
+            mDayButtons[i].setChecked(isChecked);
+            updateDaysOfWeekButtonVisuals(mDayButtons[i], isChecked);
+        }
+
+        mUpdatingDaysOfWeekButtons = false;
     }
 
     private void bindSelectedDate() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_SCHEDULE_ALARM)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_SCHEDULE_ALARM)) {
             mBinding.scheduleAlarmLayout.setVisibility(GONE);
             mBinding.scheduleAlarmLayout.setOnClickListener(null);
             mBinding.cancelScheduledAlarm.setOnClickListener(null);
@@ -703,7 +799,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindPauseAlarm() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_PAUSE_ALARM)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_PAUSE_ALARM)) {
             mBinding.pauseAlarmLayout.setVisibility(GONE);
             mBinding.pauseAlarmLayout.setOnClickListener(null);
             mBinding.cancelPauseAlarm.setOnClickListener(null);
@@ -722,11 +818,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
             mBinding.pauseAlarm.setText(getString(R.string.pause_alarm_range, dateRangeStr));
 
-            mBinding.cancelPauseAlarm.setVisibility(View.VISIBLE);
+            mBinding.cancelPauseAlarm.setVisibility(VISIBLE);
         } else {
             mBinding.pauseAlarm.setText(R.string.pause_alarm_title);
 
-            mBinding.cancelPauseAlarm.setVisibility(View.GONE);
+            mBinding.cancelPauseAlarm.setVisibility(GONE);
         }
 
         View.OnClickListener showMaterialDateRangePicker = v -> DatePickerDialogFragment.showMaterialDateRangePicker(
@@ -762,7 +858,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindTimeZone() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_TIME_ZONE)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_TIME_ZONE)) {
             mBinding.timezoneLayout.setVisibility(GONE);
             mBinding.timezoneLayout.setOnClickListener(null);
             return;
@@ -791,13 +887,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindFirstGroupSpace() {
-        if (mBinding.scheduleAlarmLayout.getVisibility() == VISIBLE
+        mBinding.firstGroupSpace.setVisibility(mBinding.scheduleAlarmLayout.getVisibility() == VISIBLE
             || mBinding.pauseAlarmLayout.getVisibility() == VISIBLE
-            || mBinding.timezoneLayout.getVisibility() == VISIBLE) {
-            mBinding.firstGroupSpace.setVisibility(VISIBLE);
-        } else {
-            mBinding.firstGroupSpace.setVisibility(GONE);
-        }
+            || mBinding.timezoneLayout.getVisibility() == VISIBLE
+            ? VISIBLE : GONE
+        );
     }
 
     private void bindLabel() {
@@ -828,44 +922,31 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         ContentResolver cr = appContext.getContentResolver();
 
         AppExecutors.getDiskIO().execute(() -> {
-            boolean hasCustomCategories = false;
-
-            try (Cursor cursor = cr.query(
-                ClockContract.CategoryColumns.CONTENT_URI,
-                new String[]{ClockContract.CategoryColumns._ID},
-                null,
-                null,
-                null
-            )) {
-                if (cursor != null && cursor.getCount() > 0) {
-                    hasCustomCategories = true;
-                }
-            }
-
-            final boolean isCategorySelectable = hasCustomCategories;
+            LinkedHashMap<Long, String> categories = Alarm.getCategories(cr);
 
             AppExecutors.getMainThread().post(() -> {
                 if (mBinding == null || !isAdded()) {
                     return;
                 }
 
-                if (isCategorySelectable) {
-                    updateCategoryText(appContext, cr, mAlarm.categoryIds);
-
-                    mBinding.alarmCategoryLayout.setOnClickListener(v -> {
-                        Events.sendAlarmEvent(R.string.action_set_category, R.string.label_deskclock);
-
-                        final AlarmCategoryDialogFragment fragment = AlarmCategoryDialogFragment.newInstance(mAlarm.categoryIds);
-                        AlarmCategoryDialogFragment.show(getChildFragmentManager(), fragment);
-                    });
-
-                    mBinding.alarmCategoryLayout.setVisibility(VISIBLE);
-                } else {
+                if (categories.isEmpty()) {
                     mBinding.alarmCategoryLayout.setVisibility(GONE);
                     mBinding.alarmCategoryLayout.setOnClickListener(null);
-
-                    mAlarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
+                    mAlarm.categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
+                    return;
                 }
+
+                updateCategoryText(appContext, categories, mAlarm.categoryIds);
+
+                mBinding.alarmCategoryLayout.setOnClickListener(v -> {
+                    Events.sendAlarmEvent(R.string.action_set_category, R.string.label_deskclock);
+
+                    final CategorySelectionDialogFragment fragment =
+                        CategorySelectionDialogFragment.newInstance(mAlarm.categoryIds, false);
+                    CategorySelectionDialogFragment.show(getChildFragmentManager(), fragment);
+                });
+
+                mBinding.alarmCategoryLayout.setVisibility(VISIBLE);
             });
         });
     }
@@ -893,12 +974,12 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.chooseRingtone.setOnClickListener(v -> {
             Events.sendAlarmEvent(R.string.action_set_ringtone, R.string.label_deskclock);
             final Intent intent = RingtonePickerActivity.createAlarmRingtonePickerIntent(requireContext(), mAlarm);
-            mRingtonePickerLauncher.launch(intent);
+            mRingtonePickerLauncher.launch(intent, ThemeUtils.getFadeActivityOptions(requireContext(), mIsFadeTransition));
         });
     }
 
     private void bindVibrator() {
-        if (!DeviceUtils.hasVibrator(requireContext()) || !SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_ALARM_VIBRATE)) {
+        if (!mHasVibrator || !mAlarmFeaturesToDisplay.contains(VISIBLE_ALARM_VIBRATE)) {
             mBinding.vibrateOnOff.setVisibility(GONE);
             mBinding.vibrateOnOff.setOnCheckedChangeListener(null);
             mBinding.vibrationPatternLayout.setVisibility(GONE);
@@ -913,7 +994,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
             Events.sendAlarmEvent(R.string.action_toggle_vibrate, R.string.label_deskclock);
             mAlarm.vibrate = isChecked;
             bindVibrationPattern();
-            updateSecondGroup();
+            updateThirdGroup();
             if (isChecked) {
                 Utils.setVibrationTime(requireContext(), mIsVibrationEnabled, 300);
             }
@@ -923,7 +1004,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindVibrationPattern() {
-        if (!mAlarm.vibrate || !SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_VIBRATION_PATTERN)) {
+        if (!mAlarm.vibrate || !mAlarmFeaturesToDisplay.contains(VISIBLE_VIBRATION_PATTERN)) {
             mBinding.vibrationPatternLayout.setVisibility(GONE);
             mBinding.vibrationPatternLayout.setOnClickListener(null);
             return;
@@ -950,7 +1031,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindFlash() {
-        if (!DeviceUtils.hasBackFlash(requireContext()) || !SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_ALARM_FLASH)) {
+        if (!mHasBackFlash || !mAlarmFeaturesToDisplay.contains(VISIBLE_ALARM_FLASH)) {
             mBinding.flashOnOff.setVisibility(GONE);
             mBinding.flashOnOff.setOnCheckedChangeListener(null);
             return;
@@ -968,7 +1049,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindDeleteAlarmAfterUse() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_DELETE_OCCASIONAL_ALARM)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_DELETE_OCCASIONAL_ALARM)) {
             mBinding.deleteAlarmAfterUseLayout.setVisibility(GONE);
             mBinding.deleteAlarmAfterUse.setOnCheckedChangeListener(null);
             mBinding.deleteAlarmAfterUseNote.setOnClickListener(null);
@@ -1008,8 +1089,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindDisableDND() {
-        if (!PermissionUtils.isDNDPermissionEnabled(requireContext())
-            || !SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_DISABLE_DND)) {
+        if (!PermissionUtils.isDNDPermissionEnabled(requireContext()) || !mAlarmFeaturesToDisplay.contains(VISIBLE_DISABLE_DND)) {
             mBinding.dndOnOff.setVisibility(GONE);
             mBinding.dndOnOff.setOnCheckedChangeListener(null);
             return;
@@ -1026,8 +1106,17 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.dndOnOff.setVisibility(VISIBLE);
     }
 
+    private void bindThirdGroupSpace() {
+        mBinding.thirdGroupSpace.setVisibility(mBinding.vibrateOnOff.getVisibility() == VISIBLE
+            || mBinding.vibrationPatternLayout.getVisibility() == VISIBLE
+            || mBinding.flashOnOff.getVisibility() == VISIBLE
+            || mBinding.deleteAlarmAfterUseLayout.getVisibility() == VISIBLE
+            || mBinding.dndOnOff.getVisibility() == VISIBLE
+            ? VISIBLE : GONE);
+    }
+
     private void bindAutoSilenceValue() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_AUTO_SILENCE)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_AUTO_SILENCE)) {
             mBinding.autoSilenceDurationLayout.setVisibility(GONE);
             mBinding.autoSilenceDurationLayout.setOnClickListener(null);
             mBinding.autoSilenceNote.setOnClickListener(null);
@@ -1085,7 +1174,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindSnoozeDurationValue() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_SNOOZE_DURATION)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_SNOOZE_DURATION)) {
             mBinding.snoozeDurationLayout.setVisibility(GONE);
             mBinding.snoozeDurationLayout.setOnClickListener(null);
             return;
@@ -1128,7 +1217,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindMissedAlarmRepeatLimit() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_MISSED_ALARM_REPEAT_LIMIT)
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_MISSED_ALARM_REPEAT_LIMIT)
             || mAlarm.autoSilenceDuration == TIMEOUT_NEVER
             || mAlarm.snoozeDuration == ALARM_SNOOZE_DURATION_DISABLED) {
             mBinding.missedAlarmRepeatLimitLayout.setVisibility(GONE);
@@ -1162,9 +1251,9 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private void bindAlarmHardnessLevel() {
         // fork: the math switch and the number of problems; returns true if this alarm has no hardness level to choose
         if (com.best.deskclock.fork.math.AlarmMathRows.bind(requireContext(), mBinding, mAlarm, dialog -> mActiveDialog = dialog,
-            () -> { bindAlarmHardnessLevel(); bindAutoSilenceValue(); updateThirdGroup(); })) return;
+            () -> { bindAlarmHardnessLevel(); bindAutoSilenceValue(); updateFourthGroup(); })) return;
 
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_MATH_HARDNESS_LEVEL)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_MATH_HARDNESS_LEVEL)) {
             mBinding.mathHardnessLevelLayout.setVisibility(GONE);
             mBinding.mathHardnessLevelLayout.setOnClickListener(null);
             return;
@@ -1190,7 +1279,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindCrescendoDuration() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_CRESCENDO_DURATION)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_CRESCENDO_DURATION)) {
             mBinding.crescendoDurationLayout.setVisibility(GONE);
             mBinding.crescendoDurationLayout.setOnClickListener(null);
             return;
@@ -1213,7 +1302,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindAlarmVolume() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_VOLUME)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_VOLUME)) {
             mBinding.alarmVolumeLayout.setVisibility(GONE);
             mBinding.alarmVolumeLayout.setOnClickListener(null);
             return;
@@ -1246,7 +1335,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindAlarmTask() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_TASK)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_TASK)) {
             mBinding.taskLayout.setVisibility(GONE);
             mBinding.taskLayout.setOnClickListener(null);
             return;
@@ -1270,23 +1359,21 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.taskLayout.setVisibility(VISIBLE);
     }
 
-    private void bindThirdGroupSpace() {
-        if (mBinding.autoSilenceDurationLayout.getVisibility() == VISIBLE
+    private void bindFourthGroupSpace() {
+        mBinding.fourthGroupSpace.setVisibility(mBinding.autoSilenceDurationLayout.getVisibility() == VISIBLE
             || mBinding.snoozeDurationLayout.getVisibility() == VISIBLE
             || mBinding.missedAlarmRepeatLimitLayout.getVisibility() == VISIBLE
             || mBinding.mathHardnessLevelLayout.getVisibility() == VISIBLE
             || com.best.deskclock.fork.math.AlarmMathRows.switchRow(mBinding).getVisibility() == VISIBLE // fork: math switch
             || mBinding.crescendoDurationLayout.getVisibility() == VISIBLE
             || mBinding.alarmVolumeLayout.getVisibility() == VISIBLE
-            || mBinding.taskLayout.getVisibility() == VISIBLE) {
-            mBinding.thirdGroupSpace.setVisibility(VISIBLE);
-        } else {
-            mBinding.thirdGroupSpace.setVisibility(GONE);
-        }
+            || mBinding.taskLayout.getVisibility() == VISIBLE
+            ? VISIBLE : GONE
+        );
     }
 
     private void bindAlarmBackgroundImage() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_BACKGROUND_IMAGE)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_BACKGROUND_IMAGE)) {
             mBinding.alarmBackgroundImageLayout.setVisibility(GONE);
             mBinding.alarmBackgroundImageLayout.setOnClickListener(null);
             mBinding.alarmBackgroundImageButton.setOnClickListener(null);
@@ -1295,7 +1382,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
 
         mBinding.alarmBackgroundImageLayout.setOnClickListener(v -> {
             Events.sendAlarmEvent(R.string.action_set_background_image, R.string.label_deskclock);
-            FileUtils.selectFile(mImagePickerLauncher, false);
+            FileUtils.selectFile(requireContext(), mImagePickerLauncher, false, mIsFadeTransition);
         });
 
         mBinding.alarmBackgroundImageLayout.setVisibility(VISIBLE);
@@ -1311,11 +1398,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 final int style = mAccentStyle;
                 final Typeface font = mGeneralTypeface;
 
-                FileUtils.deleteCustomFile(appContext, style, font, mAlarm.backgroundImage, false);
+                FileUtils.deleteCustomFile(appContext, style, font, mAlarm.backgroundImage, mLanguagecode, false);
                 mAlarm.backgroundImage = DEFAULT_ALARM_BACKGROUND_IMAGE;
                 bindAlarmBackgroundImage();
                 bindBlurIntensity();
-                updateFourthGroup();
+                updateFifthGroup();
             });
 
             mBinding.alarmBackgroundImageButton.setVisibility(VISIBLE);
@@ -1327,7 +1414,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         final boolean hasSpecificImage = !TextUtils.isEmpty(mAlarm.backgroundImage);
 
         if (SdkUtils.isBeforeAndroid12()
-            || !SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_BACKGROUND_IMAGE)
+            || !mAlarmFeaturesToDisplay.contains(VISIBLE_BACKGROUND_IMAGE)
             || (!hasGlobalImage && !hasSpecificImage)) {
             mBinding.alarmBlurIntensityLayout.setVisibility(GONE);
             mBinding.alarmBlurIntensityLayout.setOnClickListener(null);
@@ -1364,7 +1451,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindLockAlarm() {
-        if (!SettingsDAO.getAlarmFeaturesToDisplay(mPrefs).contains(VISIBLE_LOCK)) {
+        if (!mAlarmFeaturesToDisplay.contains(VISIBLE_LOCK)) {
             mBinding.lockAlarmOnOff.setVisibility(GONE);
             mBinding.lockAlarmOnOff.setOnCheckedChangeListener(null);
             return;
@@ -1401,7 +1488,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindLockDuplicateButton() {
-        duplicateAlarm(mBinding.lockDuplicateButton);
+        duplicateAlarm(mLockDuplicateButton);
     }
 
     private void bindPreviewButton() {
@@ -1409,7 +1496,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     }
 
     private void bindLockPreviewButton() {
-        previewAlarm(mBinding.lockPreviewButton);
+        previewAlarm(mLockPreviewButton);
     }
 
     private void bindSaveButton() {
@@ -1464,9 +1551,9 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 applyDate(year, month, day);
             });
 
-        childFragmentManager.setFragmentResultListener(
-            AlarmCategoryDialogFragment.REQUEST_KEY, this, (requestKey, result) -> {
-              mAlarm.categoryIds = result.getLongArray(AlarmCategoryDialogFragment.RESULT_CATEGORY_IDS);
+        childFragmentManager.setFragmentResultListener(CategorySelectionDialogFragment.REQUEST_KEY, this,
+            (requestKey, result) -> {
+              mAlarm.categoryIds = result.getLongArray(CategorySelectionDialogFragment.RESULT_CATEGORY_IDS);
 
                 bindCategory();
             });
@@ -1512,7 +1599,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 mAlarm.autoSilenceDuration = bundle.getInt(AutoSilenceDurationDialogFragment.AUTO_SILENCE_DURATION_VALUE);
                 bindAutoSilenceValue();
                 bindMissedAlarmRepeatLimit();
-                updateThirdGroup();
+                updateFourthGroup();
             });
 
         childFragmentManager.setFragmentResultListener(AlarmSnoozeDurationDialogFragment.REQUEST_KEY, this,
@@ -1521,7 +1608,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 bindSnoozeDurationValue();
                 bindSnoozeDurationNote();
                 bindMissedAlarmRepeatLimit();
-                updateThirdGroup();
+                updateFourthGroup();
             });
 
         childFragmentManager.setFragmentResultListener(AlarmMissedRepeatLimitDialogFragment.REQUEST_KEY, this,
@@ -1535,7 +1622,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 mAlarm.mathHardnessLevel = bundle.getString(AlarmMathHardnessLevelDialogFragment.RESULT_MATH_HARDNESS_LEVEL);
                 bindAlarmHardnessLevel();
                 bindAutoSilenceValue();
-                updateThirdGroup(); // fork: the number of problems shows or hides with the level
+                updateFourthGroup(); // fork: the number of problems shows or hides with the level
             });
 
         childFragmentManager.setFragmentResultListener(VolumeCrescendoDurationDialogFragment.REQUEST_KEY, this,
@@ -1639,6 +1726,16 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         }
     }
 
+    private void inflateAlarmLockView() {
+        if (mAlarmLockView == null) {
+            mAlarmLockView = mBinding.alarmLockViewStub.inflate();
+            mUnlockAlarmOnOff = mAlarmLockView.findViewById(R.id.unlock_alarm_on_off);
+            mAlarmLockButtonGroup = mAlarmLockView.findViewById(R.id.alarm_lock_button_group);
+            mLockDuplicateButton = mAlarmLockView.findViewById(R.id.lock_duplicate_button);
+            mLockPreviewButton = mAlarmLockView.findViewById(R.id.lock_preview_button);
+        }
+    }
+
     private void applyDelay(int hoursToAdd, int minutesToAdd) {
         Calendar alarmTime = Calendar.getInstance(mAlarm.getTimeZone());
         alarmTime.add(Calendar.HOUR_OF_DAY, hoursToAdd);
@@ -1701,23 +1798,33 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         bindDeleteAlarmAfterUse();
     }
 
-    private void updateDaysOfWeekButtonVisuals(@NonNull MaterialButton dayButton, boolean isSelected) {
-        final int backgroundColor = isSelected
-            ? MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorTertiary, Color.BLACK)
-            : Color.TRANSPARENT;
+    private void initializeDayButtonColors() {
+        int daySelectedBackgroundColor =
+            MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorTertiary, Color.BLACK);
 
-        final ColorStateList strokeColor = ColorStateList.valueOf(MaterialColors.getColor(requireContext(), isSelected
-            ? com.google.android.material.R.attr.colorTertiary
-            : com.google.android.material.R.attr.colorOnSurfaceVariant, Color.BLACK)
+        int unselectedBackgroundColor = Color.TRANSPARENT;
+
+        mDaySelectedStrokeColor = ColorStateList.valueOf(daySelectedBackgroundColor);
+
+        mDayUnselectedStrokeColor = ColorStateList.valueOf(
+            MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorOnSurfaceVariant, Color.BLACK)
         );
 
-        final int textColor = MaterialColors.getColor(requireContext(), isSelected
-            ? com.google.android.material.R.attr.colorSurfaceContainerLowest
-            : com.google.android.material.R.attr.colorOnSurfaceVariant, Color.BLACK);
+        mDaySelectedTextColor =
+            MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorSurfaceContainerLowest, Color.BLACK);
 
-        dayButton.setBackgroundTintList(ColorStateList.valueOf(backgroundColor));
-        dayButton.setStrokeColor(strokeColor);
-        dayButton.setTextColor(textColor);
+        mDayUnselectedTextColor =
+            MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorOnSurfaceVariant, Color.BLACK);
+
+        mDaySelectedBackgroundTint = ColorStateList.valueOf(daySelectedBackgroundColor);
+
+        mDayUnselectedBackgroundTint = ColorStateList.valueOf(unselectedBackgroundColor);
+    }
+
+    private void updateDaysOfWeekButtonVisuals(@NonNull MaterialButton dayButton, boolean isSelected) {
+        dayButton.setBackgroundTintList(isSelected ? mDaySelectedBackgroundTint : mDayUnselectedBackgroundTint);
+        dayButton.setStrokeColor(isSelected ? mDaySelectedStrokeColor : mDayUnselectedStrokeColor);
+        dayButton.setTextColor(isSelected ? mDaySelectedTextColor : mDayUnselectedTextColor);
     }
 
     private void clearSelectedDate(@StringRes int text) {
@@ -1725,71 +1832,33 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         mBinding.scheduleAlarm.setText(getString(text));
     }
 
-    private void updateCategoryText(@NonNull Context appContext, @NonNull ContentResolver contentResolver, long[] categoryIds) {
+    private void updateCategoryText(@NonNull Context appContext, @NonNull LinkedHashMap<Long, String> categories, long[] categoryIds) {
         if (categoryIds == null || categoryIds.length == 0) {
             mBinding.categoryValue.setText(R.string.label_default);
-            mAlarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
+            mAlarm.categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
             return;
         }
 
-        AppExecutors.getDiskIO().execute(() -> {
-            List<String> names = new ArrayList<>();
-            List<String> queryIds = new ArrayList<>();
-            boolean hasDefault = false;
+        List<String> names = new ArrayList<>();
 
-            // Separate the "0" (Default) ID from the actual IDs stored in the database.
-            for (long id : categoryIds) {
-                if (id == Alarm.DEFAULT_CATEGORY_ID) {
-                    hasDefault = true;
-                } else {
-                    queryIds.add(String.valueOf(id));
-                }
-            }
-
-            if (hasDefault) {
+        for (long id : categoryIds) {
+            if (id == CategoryUtils.DEFAULT_CATEGORY_ID) {
                 names.add(appContext.getString(R.string.label_default));
-            }
+            } else {
+                String name = categories.get(id);
 
-            // If there are custom categories, retrieve them all in a single query.
-            if (!queryIds.isEmpty()) {
-                StringBuilder placeholders = new StringBuilder();
-                for (int i = 0; i < queryIds.size(); i++) {
-                    placeholders.append("?");
-                    if (i < queryIds.size() - 1) {
-                        placeholders.append(",");
-                    }
-                }
-
-                try (Cursor cursor = contentResolver.query(
-                    ClockContract.CategoryColumns.CONTENT_URI,
-                    new String[]{ClockContract.CategoryColumns.NAME},
-                    ClockContract.CategoryColumns._ID + " IN (" + placeholders + ")",
-                    queryIds.toArray(new String[0]),
-                    ClockContract.CategoryColumns.SORT_ORDER + " ASC" // Respect the sort order
-                )) {
-                    if (cursor != null && cursor.moveToFirst()) {
-                        int nameIndex = cursor.getColumnIndexOrThrow(ClockContract.CategoryColumns.NAME);
-                        do {
-                            names.add(cursor.getString(nameIndex));
-                        } while (cursor.moveToNext());
-                    }
+                if (name != null) {
+                    names.add(name);
                 }
             }
+        }
 
-            // Assemble the final text (e.g., "Default, Work, Sport")
-            final String finalNames = TextUtils.join(", ", names);
-
-            AppExecutors.getMainThread().post(() -> {
-                if (mBinding != null && isAdded()) {
-                    if (names.isEmpty()) {
-                        mBinding.categoryValue.setText(R.string.label_default);
-                        mAlarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
-                    } else {
-                        mBinding.categoryValue.setText(finalNames);
-                    }
-                }
-            });
-        });
+        if (names.isEmpty()) {
+            mBinding.categoryValue.setText(R.string.label_default);
+            mAlarm.categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
+        } else {
+            mBinding.categoryValue.setText(TextUtils.join(", ", names));
+        }
     }
 
     private void duplicateAlarm(@NonNull View view) {
@@ -1869,7 +1938,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
                 previewIntent.putExtra(AlarmUtils.EXTRA_PREVIEW_RINGTONE, mAlarm.alert.toString());
             }
 
-            ThemeUtils.startActivityWithTransition(requireContext(), previewIntent, mIsFadeTransition);
+            ThemeUtils.startActivityWithFadeTransition(requireContext(), previewIntent, mIsFadeTransition);
         });
 
         view.setOnLongClickListener(v -> {
@@ -1933,13 +2002,39 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         }
     }
 
-    private void updateSecondGroup() {
+    private void updateAllGroupBackgrounds() {
         ThemeUtils.applyExpressiveBackgroundsToGroup(
             requireContext(),
-            mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(),
-            mCardStyleConfig.isBorderDisplayed(),
-            mCardStyleConfig.isAmoledDarkMode(),
+            mCardStyleConfig,
+            mNoBackGroundColor,
+            mBinding.scheduleAlarmLayout,
+            mBinding.pauseAlarmLayout,
+            mBinding.timezoneLayout
+        );
+
+        ThemeUtils.applyExpressiveBackgroundsToGroup(
+            requireContext(),
+            mCardStyleConfig,
+            mNoBackGroundColor,
+            mBinding.editLabel,
+            mBinding.alarmCategoryLayout,
+            mBinding.chooseRingtone
+        );
+
+        updateThirdGroup();
+
+        updateFourthGroup();
+
+        updateFifthGroup();
+
+        updateSixthGroup();
+    }
+
+    private void updateThirdGroup() {
+        ThemeUtils.applyExpressiveBackgroundsToGroup(
+            requireContext(),
+            mCardStyleConfig,
+            mNoBackGroundColor,
             mBinding.vibrateOnOff,
             mBinding.vibrationPatternLayout,
             mBinding.flashOnOff,
@@ -1948,13 +2043,11 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         );
     }
 
-    private void updateThirdGroup() {
+    private void updateFourthGroup() {
         ThemeUtils.applyExpressiveBackgroundsToGroup(
             requireContext(),
-            mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(),
-            mCardStyleConfig.isBorderDisplayed(),
-            mCardStyleConfig.isAmoledDarkMode(),
+            mCardStyleConfig,
+            mNoBackGroundColor,
             mBinding.autoSilenceDurationLayout,
             mBinding.snoozeDurationLayout,
             mBinding.missedAlarmRepeatLimitLayout,
@@ -1967,59 +2060,23 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
         );
     }
 
-    private void updateFourthGroup() {
+    private void updateFifthGroup() {
         ThemeUtils.applyExpressiveBackgroundsToGroup(
             requireContext(),
-            mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(),
-            mCardStyleConfig.isBorderDisplayed(),
-            mCardStyleConfig.isAmoledDarkMode(),
+            mCardStyleConfig,
+            mNoBackGroundColor,
             mBinding.alarmBackgroundImageLayout,
             mBinding.alarmBlurIntensityLayout
         );
     }
 
-    private void updateFifthGroup() {
+    private void updateSixthGroup() {
         ThemeUtils.applyExpressiveBackgroundsToGroup(
             requireContext(),
-            mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(),
-            mCardStyleConfig.isBorderDisplayed(),
-            mCardStyleConfig.isAmoledDarkMode(),
+            mCardStyleConfig,
+            mNoBackGroundColor,
             mBinding.lockAlarmOnOff
         );
-    }
-
-    private void updateAllGroupBackgrounds() {
-        ThemeUtils.applyExpressiveBackgroundsToGroup(
-            requireContext(),
-            mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(),
-            mCardStyleConfig.isBorderDisplayed(),
-            mCardStyleConfig.isAmoledDarkMode(),
-            mBinding.scheduleAlarmLayout,
-            mBinding.pauseAlarmLayout,
-            mBinding.timezoneLayout
-        );
-
-        ThemeUtils.applyExpressiveBackgroundsToGroup(
-            requireContext(),
-            mDisplayMetrics,
-            mCardStyleConfig.isBackgroundDisplayed(),
-            mCardStyleConfig.isBorderDisplayed(),
-            mCardStyleConfig.isAmoledDarkMode(),
-            mBinding.editLabel,
-            mBinding.alarmCategoryLayout,
-            mBinding.chooseRingtone
-        );
-
-        updateSecondGroup();
-
-        updateThirdGroup();
-
-        updateFourthGroup();
-
-        updateFifthGroup();
     }
 
     private void showPauseAlarmNoteDialog() {

@@ -266,7 +266,7 @@ public final class ClockFragment extends DeskClockFragment {
     public void onFabClick() {
         Intent intent = new Intent(requireContext(), CitySelectionActivity.class);
 
-        ThemeUtils.startActivityWithTransition(requireContext(), intent, mIsFadeTransition);
+        ThemeUtils.startActivityWithFadeTransition(requireContext(), intent, mIsFadeTransition);
     }
 
     @Override
@@ -345,7 +345,7 @@ public final class ClockFragment extends DeskClockFragment {
         updateMainClock();
 
         if (mCityAdapter != null) {
-            mCityAdapter.updateConfiguration(requireContext(), mSettings, getFontsConfig(), getScreenConfig(), getCardStyleConfig());
+            mCityAdapter.updateConfiguration(requireContext(), mSettings, getFontsConfig(), getCardStyleConfig());
         }
 
         if (mTouchHelperCallback != null) {
@@ -365,7 +365,7 @@ public final class ClockFragment extends DeskClockFragment {
             mDigitalClockBoldTypeface = null;
         }
 
-        mIsFadeTransition = SettingsDAO.isFadeTransitionsEnabled(getPrefs());
+        mIsFadeTransition = SettingsDAO.isFadeTransitionEnabled(getPrefs());
         mHasBlackAccentColor = SettingsDAO.getAccentColor(getPrefs()).equals(BLACK_ACCENT_COLOR);
 
         mSettings.clockStyle = SettingsDAO.getClockStyle(getPrefs());

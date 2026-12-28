@@ -54,6 +54,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Motorola's list of apps allowed on the cover screen -->
+        <intent>
+            <action android:name="com.motorola.intent.action.MANAGE_APP_CLI_ACCESSES" />
+        </intent>
     </queries>
 
     <!-- fork: backups (allowBackup, backupAgent, fullBackupOnly, fullBackupContent and
@@ -75,6 +79,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DeskClock"
         android:localeConfig="@xml/locales_config"
+        android:enableOnBackInvokedCallback="true"
         tools:targetApi="33"
         tools:ignore="DataExtractionRules, UnusedTranslation">
 

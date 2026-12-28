@@ -58,6 +58,7 @@ import com.best.deskclock.timer.TimerFragment;
 import com.best.deskclock.timer.TimerService;
 import com.best.deskclock.uidata.UiDataModel;
 import com.best.deskclock.utils.AlarmUtils;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.ThemeUtils;
@@ -547,6 +548,7 @@ public class HandleApiCalls extends Activity {
             int volumeCrescendoDuration = SettingsDAO.getTimerVolumeCrescendoDuration(mPrefs);
             boolean isVibrate = SettingsDAO.isTimerVibrate(mPrefs);
             boolean isFlashOn = SettingsDAO.shouldTurnOnBackFlashForExpiredTimer(mPrefs);
+            long[] categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
 
             timer = mDataModel.addTimer(lengthMillis,
                 label,
@@ -559,7 +561,8 @@ public class HandleApiCalls extends Activity {
                 vibrationPattern,
                 isFlashOn,
                 false,
-                skipUi
+                skipUi,
+                categoryIds
             );
 
             Events.sendTimerEvent(R.string.action_create, R.string.label_intent);
@@ -648,7 +651,7 @@ public class HandleApiCalls extends Activity {
         alarm.math.resetToGlobal(prefs); // fork: number of math problems
         alarm.lock = false;
         alarm.timeZone = "";
-        alarm.categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
+        alarm.categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
         alarm.taskName = "";
         alarm.taskUrl = "";
         alarm.disableDND = SettingsDAO.shouldDisableDNDForTriggeredAlarm(prefs);

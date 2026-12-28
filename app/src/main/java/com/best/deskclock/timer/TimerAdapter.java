@@ -21,21 +21,24 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.best.deskclock.R;
-import com.best.deskclock.base.AppExecutors;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.data.Timer;
 import com.best.deskclock.data.TimerListener;
 import com.best.deskclock.uicomponents.ItemTouchHelperContract;
 import com.best.deskclock.uidata.UiConfig;
 import com.best.deskclock.utils.ThemeUtils;
+import com.best.deskclock.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * This adapter produces a {@link TimerViewHolder} for each timer.
@@ -58,11 +61,19 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     private TimerSettings mSettings;
     private final SparseBooleanArray mAnimatedTimerIds = new SparseBooleanArray();
     private List<Timer> mCachedTimers = new ArrayList<>();
+    private List<Timer> mAllCachedTimers = new ArrayList<>();
+    private String mCurrentQuery = "";
+    private boolean mIsSearchActive;
     private final Consumer<String> mTimerOrderSaver;
     private final TimerClickHandler mTimerClickHandler;
     private RecyclerView mRecyclerView;
+    private long mCurrentCategoryId;
+    private boolean mWasSortedByCategory;
     private boolean mWasCompactMode;
     private boolean mWasSingleMode;
+    private boolean mIsLoaded = false;
+
+    private final TimerDurationQuery.UnitWords mUnitWords;
 
     private final Drawable.ConstantState mBgStandard;
     private final Drawable.ConstantState mBgStart;  // Top (Portrait) or Left (Landscape)
@@ -71,7 +82,7 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     public TimerAdapter(@NonNull Context context, @NonNull DataModel dataModel, @NonNull TimerClickHandler timerClickHandler,
                         @NonNull UiConfig.Fonts fonts, @NonNull UiConfig.Screen screen, @NonNull UiConfig.CardStyle cardStyle,
-                        @Nullable UiConfig.Haptics haptics, @NonNull Locale locale, @NonNull TimerSettings settings,
+                        @Nullable UiConfig.Haptics haptics, @NonNull Locale locale, @NonNull TimerSettings settings, long initialCategoryId,
                         @NonNull Consumer<String> timerOrderSaver) {
 
         mDataModel = dataModel;
@@ -81,38 +92,51 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         mHaptics = haptics;
         mLocale = locale;
         mSettings = settings;
+        mCurrentCategoryId = initialCategoryId;
         mTimerOrderSaver = timerOrderSaver;
         mWasCompactMode = settings.isCompactTimersDisplayed;
         mWasSingleMode = settings.isSingleTimerMode;
+        mWasSortedByCategory = settings.areTimersSortedByCategory;
 
-        mBgStandard = ThemeUtils.rippleDrawable(context, ThemeUtils.cardBackground(context, screen.metrics(),
-            cardStyle.isBackgroundDisplayed(), cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode())).getConstantState();
+        mBgStandard = ThemeUtils.rippleDrawable(ThemeUtils.cardBackground(context, cardStyle), cardStyle.rippleColorPrimary())
+            .getConstantState();
 
         if (!screen.isTablet()) {
             if (screen.isLandscape()) {
-                mBgStart = ThemeUtils.rippleDrawable(context,
-                    ThemeUtils.expressiveCardBackgroundForLandscape(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                        cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 0, 3)).getConstantState();
-                mBgMiddle = ThemeUtils.rippleDrawable(context,
-                    ThemeUtils.expressiveCardBackgroundForLandscape(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                        cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 1, 3)).getConstantState();
-                mBgEnd = ThemeUtils.rippleDrawable(context,
-                    ThemeUtils.expressiveCardBackgroundForLandscape(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                        cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 2, 3)).getConstantState();
+                mBgStart = ThemeUtils.rippleDrawable(
+                    ThemeUtils.expressiveCardBackgroundForLandscape(context, cardStyle, 0, 3), cardStyle.rippleColorPrimary()
+                ).getConstantState();
+                mBgMiddle = ThemeUtils.rippleDrawable(
+                    ThemeUtils.expressiveCardBackgroundForLandscape(context, cardStyle, 1, 3),
+                    cardStyle.rippleColorPrimary()
+                ).getConstantState();
+                mBgEnd = ThemeUtils.rippleDrawable(
+                    ThemeUtils.expressiveCardBackgroundForLandscape(context, cardStyle, 2, 3),
+                    cardStyle.rippleColorPrimary()
+                ).getConstantState();
             } else {
-                mBgStart = ThemeUtils.rippleDrawable(context,
-                    ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                        cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 0, 3)).getConstantState();
-                mBgMiddle = ThemeUtils.rippleDrawable(context,
-                    ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                        cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 1, 3)).getConstantState();
-                mBgEnd = ThemeUtils.rippleDrawable(context,
-                    ThemeUtils.expressiveCardBackground(context, screen.metrics(), cardStyle.isBackgroundDisplayed(),
-                        cardStyle.isBorderDisplayed(), cardStyle.isAmoledDarkMode(), 2, 3)).getConstantState();
+                mBgStart = ThemeUtils.rippleDrawable(
+                    ThemeUtils.expressiveCardBackground(context, cardStyle, 0, 3), cardStyle.rippleColorPrimary()
+                ).getConstantState();
+                mBgMiddle = ThemeUtils.rippleDrawable(
+                    ThemeUtils.expressiveCardBackground(context, cardStyle, 1, 3), cardStyle.rippleColorPrimary()
+                ).getConstantState();
+                mBgEnd = ThemeUtils.rippleDrawable(
+                    ThemeUtils.expressiveCardBackground(context, cardStyle, 2, 3), cardStyle.rippleColorPrimary()
+                ).getConstantState();
             }
         } else {
             mBgStart = mBgMiddle = mBgEnd = null;
         }
+
+        mUnitWords = TimerDurationQuery.UnitWords.of(
+            locale,
+            context.getString(R.string.label_hours), context.getString(R.string.hours_label),
+            context.getString(R.string.label_minutes), context.getString(R.string.minutes_label),
+            context.getString(R.string.label_seconds), context.getString(R.string.seconds_label)
+        );
+
+        refreshTimersCache();
     }
 
     public TimerClickHandler getTimerClickHandler() { return mTimerClickHandler; }
@@ -120,6 +144,7 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     public UiConfig.Fonts getFonts() { return mFonts; }
     public UiConfig.Screen getScreen() { return mScreen; }
     public Locale getLocale() { return mLocale; }
+    public boolean isLoaded() { return mIsLoaded; }
     public UiConfig.Haptics getHaptics() { return mHaptics; }
     public Drawable.ConstantState getBgStandard() { return mBgStandard; }
     public Drawable.ConstantState getBgStart() { return mBgStart; }
@@ -144,12 +169,8 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         TimerViewHolder holder = (TimerViewHolder) itemViewHolder;
         Timer timer = holder.getTimer();
 
-        if (timer != null) {
-            holder.mTimerView.updateTimeDisplay(timer, false);
-
-            if (!timer.isReset()) {
-                holder.startUpdating();
-            }
+        if (timer != null && !timer.isReset()) {
+            holder.startUpdating();
         }
     }
 
@@ -168,7 +189,7 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
     @Override
     public int getItemViewType(int position) {
-        if (getTimers().size() == 1) {
+        if (mAllCachedTimers.size() == 1) {
             return (mScreen.isTablet() || mScreen.isPortrait()) ? SINGLE_TIMER : MULTIPLE_TIMERS;
         } else {
             if (mScreen.isPortrait() && mSettings.isCompactTimersDisplayed) {
@@ -237,6 +258,7 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         }
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     @Override
     public void timerAdded(@NonNull Timer timer) {
         refreshTimersCache();
@@ -244,17 +266,21 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         int position = getTimers().indexOf(timer);
 
-        notifyItemInserted(position);
+        if (mAllCachedTimers.size() == 2) {
+            notifyDataSetChanged();
+        } else if (position != RecyclerView.NO_POSITION) {
+            notifyItemInserted(position);
 
-        // Update the items before the new timer (if there is one)
-        if (position > 0) {
-            notifyItemRangeChanged(0, position, PAYLOAD_UPDATE_BACKGROUND);
-        }
+            // Update the items before the new timer (if there is one)
+            if (position > 0) {
+                notifyItemRangeChanged(0, position, PAYLOAD_UPDATE_BACKGROUND);
+            }
 
-        // Update the items after the new timer (if there is one)
-        if (position < getItemCount() - 1) {
-            int itemsAfterCount = getItemCount() - position - 1;
-            notifyItemRangeChanged(position + 1, itemsAfterCount, PAYLOAD_UPDATE_BACKGROUND);
+            // Update the items after the new timer (if there is one)
+            if (position < getItemCount() - 1) {
+                int itemsAfterCount = getItemCount() - position - 1;
+                notifyItemRangeChanged(position + 1, itemsAfterCount, PAYLOAD_UPDATE_BACKGROUND);
+            }
         }
 
         updateTime();
@@ -272,17 +298,13 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         if (positionToRemove != RecyclerView.NO_POSITION) {
             notifyItemRemoved(positionToRemove);
+        }
 
-            if (getItemCount() == 1) {
-                // Use notifyDataSetChanged() to avoid flickering when switching
-                // from two timers to a single timer.
-                notifyDataSetChanged();
-            } else {
-                notifyItemRangeChanged(0, getItemCount(), PAYLOAD_UPDATE_BACKGROUND);
-            }
-        } else {
-            // Fallback
+        if (mAllCachedTimers.size() == 1) {
+            // Use notifyDataSetChanged() to avoid flickering when switching from two timers to a single timer.
             notifyDataSetChanged();
+        } else if (positionToRemove != RecyclerView.NO_POSITION) {
+            notifyItemRangeChanged(0, getItemCount(), PAYLOAD_UPDATE_BACKGROUND);
         }
     }
 
@@ -294,6 +316,10 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         refreshTimersCache();
 
         int newPosition = getTimerPosition(after.getId());
+
+        if (oldPosition == RecyclerView.NO_POSITION && newPosition == RecyclerView.NO_POSITION) {
+            return;
+        }
 
         if (oldPosition != RecyclerView.NO_POSITION && newPosition != RecyclerView.NO_POSITION) {
             if (oldPosition != newPosition) {
@@ -355,24 +381,31 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
     @SuppressLint("NotifyDataSetChanged")
     public void updateConfiguration(@NonNull TimerSettings settings, @NonNull UiConfig.Fonts fonts) {
         boolean viewTypeChanged = (mWasCompactMode != settings.isCompactTimersDisplayed)
-            || (mWasSingleMode != settings.isSingleTimerMode);
+            || (mWasSingleMode != settings.isSingleTimerMode)
+            || (mWasSortedByCategory != settings.areTimersSortedByCategory);
+
+        int previousCount = mCachedTimers.size();
 
         mWasCompactMode = settings.isCompactTimersDisplayed;
         mWasSingleMode = settings.isSingleTimerMode;
+        mWasSortedByCategory = settings.areTimersSortedByCategory;
 
         mSettings = settings;
         mFonts = fonts;
         refreshTimersCache();
 
-        if (getItemCount() == 0) {
-            return;
-        }
-
-        if (viewTypeChanged) {
+        if (viewTypeChanged || previousCount != getItemCount()) {
             notifyDataSetChanged();
-        } else {
+        } else if (getItemCount() > 0) {
             notifyItemRangeChanged(0, getItemCount(), PAYLOAD_UPDATE_SETTINGS);
         }
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    public void setCurrentCategoryId(long categoryId) {
+        mCurrentCategoryId = categoryId;
+        refreshTimersCache();
+        notifyDataSetChanged();
     }
 
     /**
@@ -425,74 +458,224 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
         return mCachedTimers;
     }
 
-    private List<Timer> buildSortedTimerList(@NonNull List<Timer> sourceTimers) {
-        if (!mSettings.timerSorting.equals(DEFAULT_SORT_TIMER_MANUALLY)) {
-            Collections.sort(sourceTimers, Timer.createTimerStateComparator(mSettings.timerSorting));
-            return sourceTimers;
-        } else {
-            String savedOrder = mSettings.savedTimerOrder;
-            if (savedOrder != null) {
-                String[] timerIds = savedOrder.split(",");
-                List<Timer> orderedList = new ArrayList<>();
-
-                for (String id : timerIds) {
-                    int timerId = Integer.parseInt(id);
-                    for (Timer timer : sourceTimers) {
-                        if (timer.getId() == timerId) {
-                            orderedList.add(timer);
-                            break;
-                        }
-                    }
-                }
-
-                for (Timer timer : sourceTimers) {
-                    if (!orderedList.contains(timer)) {
-                        orderedList.add(0, timer);
-                    }
-                }
-                return orderedList;
-            } else {
-                return sourceTimers;
+    private boolean belongsToCategory(@NonNull Timer timer, long categoryId) {
+        for (long id : timer.getCategoryIds()) {
+            if (id == categoryId) {
+                return true;
             }
+        }
+        return false;
+    }
+
+    private List<Timer> applyManualOrder(@NonNull List<Timer> sourceTimers, @Nullable String savedOrder) {
+        if (TextUtils.isEmpty(savedOrder)) {
+            return new ArrayList<>(sourceTimers);
+        }
+
+        String[] timerIds = savedOrder.split(",");
+        List<Timer> orderedList = new ArrayList<>(sourceTimers.size());
+
+        for (String id : timerIds) {
+            try {
+                int timerId = Integer.parseInt(id);
+                for (Timer timer : sourceTimers) {
+                    if (timer.getId() == timerId && !orderedList.contains(timer)) {
+                        orderedList.add(timer);
+                        break;
+                    }
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+
+        for (Timer timer : sourceTimers) {
+            if (!orderedList.contains(timer)) {
+                orderedList.add(0, timer);
+            }
+        }
+
+        return orderedList;
+    }
+
+    private List<Timer> buildSortedTimerList(@NonNull List<Timer> sourceTimers, boolean sortByCategory, long categoryId) {
+        List<Timer> filteredTimers;
+        if (sortByCategory) {
+            filteredTimers = new ArrayList<>();
+            for (Timer timer : sourceTimers) {
+                if (belongsToCategory(timer, categoryId)) {
+                    filteredTimers.add(timer);
+                }
+            }
+        } else {
+            filteredTimers = sourceTimers;
+        }
+
+        if (!mSettings.timerSorting.equals(DEFAULT_SORT_TIMER_MANUALLY)) {
+            filteredTimers.sort(Timer.createTimerStateComparator(mSettings.timerSorting));
+            return filteredTimers;
+        } else {
+            return applyManualOrder(filteredTimers, mSettings.savedTimerOrder);
         }
     }
 
+    public boolean hasMultipleTimers() {
+        return mAllCachedTimers.size() > 1;
+    }
+
+    public void filter(@Nullable String query) {
+        final String newQuery = query == null ? "" : query;
+
+        if (newQuery.equals(mCurrentQuery)) {
+            return;
+        }
+
+        mCurrentQuery = newQuery;
+
+        refreshWithAnimation();
+    }
+
+    /**
+     * While a search is active, the list spans every category and the query, if any, filters it.
+     */
+    public void setSearchActive(boolean searchActive) {
+        if (mIsSearchActive == searchActive) {
+            return;
+        }
+
+        mIsSearchActive = searchActive;
+
+        if (!searchActive) {
+            mCurrentQuery = "";
+        }
+
+        refreshWithAnimation();
+    }
+
+    /**
+     * Rebuilds the cached lists and dispatches fine-grained updates, so the list animates instead of blinking.
+     */
     @SuppressLint("NotifyDataSetChanged")
-    public void loadTimersAsync() {
-        List<Timer> sourceTimers = new ArrayList<>(mDataModel.getTimers());
+    private void refreshWithAnimation() {
+        final List<Timer> oldTimers = mCachedTimers;
+        final boolean wasSingle = mAllCachedTimers.size() == 1;
 
-        AppExecutors.getBackgroundPool().execute(() -> {
-            final List<Timer> sortedTimers = buildSortedTimerList(sourceTimers);
+        refreshTimersCache();
 
-            AppExecutors.getMainThread().post(() -> {
-                mCachedTimers = sortedTimers;
-                notifyDataSetChanged();
-            });
-        });
+        // The item view type changes for every item: a full rebind is needed.
+        if (wasSingle != (mAllCachedTimers.size() == 1)) {
+            notifyDataSetChanged();
+            return;
+        }
+
+        final List<Timer> newTimers = mCachedTimers;
+
+        DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldTimers.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newTimers.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldPosition, int newPosition) {
+                return oldTimers.get(oldPosition).getId() == newTimers.get(newPosition).getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldPosition, int newPosition) {
+                // Every data model change goes through refreshTimersCache(): only membership and order differ.
+                return true;
+            }
+        }).dispatchUpdatesTo(this);
+
+        // Card backgrounds depend on the position in the list.
+        if (getItemCount() > 0) {
+            notifyItemRangeChanged(0, getItemCount(), PAYLOAD_UPDATE_BACKGROUND);
+        }
     }
 
     public void refreshTimersCache() {
+        mIsLoaded = true;
         List<Timer> sourceTimers = new ArrayList<>(mDataModel.getTimers());
-        mCachedTimers = buildSortedTimerList(sourceTimers);
+        mAllCachedTimers = buildSortedTimerList(sourceTimers, mSettings.areTimersSortedByCategory && !mIsSearchActive, mCurrentCategoryId);
+        mCachedTimers = applySearchFilter(mAllCachedTimers, mIsSearchActive ? mCurrentQuery : "");
+    }
+
+    /**
+     * Always returns a new list, so that mCachedTimers and mAllCachedTimers never share the same instance.
+     */
+    @NonNull
+    private List<Timer> applySearchFilter(@NonNull List<Timer> timers, @NonNull String query) {
+        if (query.trim().isEmpty()) {
+            return new ArrayList<>(timers);
+        }
+
+        final String cleanedQuery = Utils.removeSpecialCharacters(query).toLowerCase(mLocale);
+        final TimerDurationQuery durationQuery = TimerDurationQuery.parse(query, mUnitWords);
+        final List<Timer> result = new ArrayList<>();
+
+        for (Timer timer : timers) {
+            final String label = timer.getLabel() != null ? timer.getLabel() : "";
+
+            if (Utils.removeSpecialCharacters(label).toLowerCase(mLocale).contains(cleanedQuery)
+                || (durationQuery != null && durationQuery.matches(timer.getLength()))) {
+                result.add(timer);
+            }
+        }
+
+        return result;
     }
 
     public void saveTimerList() {
-        if (getTimers().isEmpty()) {
-            mTimerOrderSaver.accept(null);
-        } else {
-            // Convert list of IDs to string
-            StringBuilder sb = new StringBuilder();
-            for (Timer timer : getTimers()) {
-                sb.append(timer.getId()).append(",");
-            }
-
-            // Delete the last comma
-            if (!TextUtils.isEmpty(sb)) {
-                sb.setLength(sb.length() - 1);
-            }
-
-            mTimerOrderSaver.accept(sb.toString());
+        // While searching, mAllCachedTimers spans every category and may follow an automatic sort order,
+        // so it must not overwrite the saved manual order.
+        if (mIsSearchActive && !DEFAULT_SORT_TIMER_MANUALLY.equals(mSettings.timerSorting)) {
+            return;
         }
+
+        List<Timer> allTimers = new ArrayList<>(mDataModel.getTimers());
+        if (allTimers.isEmpty()) {
+            mTimerOrderSaver.accept(null);
+            return;
+        }
+
+        List<Timer> listToSave;
+        if (!mSettings.areTimersSortedByCategory) {
+            listToSave = mAllCachedTimers;
+        } else {
+            List<Timer> fullOrderedList = applyManualOrder(allTimers, mSettings.savedTimerOrder);
+
+            Set<Integer> visibleIds = new HashSet<>(mAllCachedTimers.size());
+            for (Timer timer : mAllCachedTimers) {
+                visibleIds.add(timer.getId());
+            }
+
+            listToSave = new ArrayList<>(fullOrderedList.size());
+            int visibleIndex = 0;
+            for (Timer timer : fullOrderedList) {
+                if (visibleIds.contains(timer.getId())) {
+                    listToSave.add(mAllCachedTimers.get(visibleIndex++));
+                } else {
+                    listToSave.add(timer);
+                }
+            }
+        }
+
+        // Convert list of IDs to string
+        StringBuilder sb = new StringBuilder();
+        for (Timer timer : listToSave) {
+            sb.append(timer.getId()).append(",");
+        }
+
+        // Delete the last comma
+        if (!TextUtils.isEmpty(sb)) {
+            sb.setLength(sb.length() - 1);
+        }
+
+        mTimerOrderSaver.accept(sb.toString());
     }
 
     public void swapTimers(int fromPosition, int toPosition) {
@@ -500,18 +683,33 @@ public class TimerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> 
 
         if (fromPosition < toPosition) {
             for (int i = fromPosition; i < toPosition; i++) {
+                Timer first = mCachedTimers.get(i);
+                Timer second = mCachedTimers.get(i + 1);
                 Collections.swap(mCachedTimers, i, i + 1);
-                Collections.swap(dataModelTimers, i, i + 1);
+                swapInList(mAllCachedTimers, first, second);
+                swapInList(dataModelTimers, first, second);
             }
         } else {
             for (int i = fromPosition; i > toPosition; i--) {
+                Timer first = mCachedTimers.get(i);
+                Timer second = mCachedTimers.get(i - 1);
                 Collections.swap(mCachedTimers, i, i - 1);
-                Collections.swap(dataModelTimers, i, i - 1);
+                swapInList(mAllCachedTimers, first, second);
+                swapInList(dataModelTimers, first, second);
             }
         }
 
         notifyItemMoved(fromPosition, toPosition);
         notifyItemRangeChanged(0, mCachedTimers.size(), PAYLOAD_UPDATE_BACKGROUND);
+    }
+
+    private void swapInList(@NonNull List<Timer> list, @NonNull Timer first, @NonNull Timer second) {
+        int firstIndex = list.indexOf(first);
+        int secondIndex = list.indexOf(second);
+
+        if (firstIndex != -1 && secondIndex != -1) {
+            Collections.swap(list, firstIndex, secondIndex);
+        }
     }
 
 }

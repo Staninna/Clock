@@ -31,8 +31,7 @@ import com.best.deskclock.data.DataModel.ClockStyle;
 import com.best.deskclock.data.DataModel.HeadphonesButtonBehavior;
 import com.best.deskclock.data.DataModel.PowerButtonBehavior;
 import com.best.deskclock.data.DataModel.VolumeButtonBehavior;
-import com.best.deskclock.provider.Alarm;
-import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 
@@ -521,9 +520,9 @@ public final class SettingsDAO {
     }
 
     /**
-     * @return {@code true} if the fade transitions are enabled. {@code false} otherwise.
+     * @return {@code true} if the fade transition are enabled. {@code false} otherwise.
      */
-    public static boolean isFadeTransitionsEnabled(@NonNull SharedPreferences prefs) {
+    public static boolean isFadeTransitionEnabled(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_interface_customization.xml
         return prefs.getBoolean(KEY_FADE_TRANSITIONS, DEFAULT_FADE_TRANSITIONS);
     }
@@ -935,6 +934,63 @@ public final class SettingsDAO {
     }
 
     /**
+     * @return {@code true} if timers are sorted by category; {@code false} otherwise.
+     */
+    public static boolean areTimersSortedByCategory(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return prefs.getBoolean(KEY_ENABLE_TIMER_SORTING_BY_CATEGORY, DEFAULT_ENABLE_SORTING_BY_CATEGORY);
+    }
+
+    /**
+     * @return the ID of the category tab that should be selected by default upon opening the app.
+     */
+    public static long getDefaultTimerCategory(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        String defaultCategoryIdStr = String.valueOf(CategoryUtils.DEFAULT_CATEGORY_ID);
+        final String categoryIdString = prefs.getString(KEY_DEFAULT_TIMER_CATEGORY, defaultCategoryIdStr);
+        return Long.parseLong(categoryIdString);
+    }
+
+    /**
+     * Sets the ID of the category tab that should be selected by default upon opening the app.
+     */
+    public static void setDefaultTimerCategory(@NonNull SharedPreferences prefs, long categoryId) {
+        prefs.edit().putString(KEY_DEFAULT_TIMER_CATEGORY, String.valueOf(categoryId)).apply();
+    }
+
+    /**
+     * @return {@code true} if the app should automatically switch to a newly created category tab; {@code false} otherwise.
+     */
+    public static boolean shouldSwitchToNewTimerCategory(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return prefs.getBoolean(KEY_SWITCH_TO_NEW_TIMER_CATEGORY, DEFAULT_SWITCH_TO_NEW_CATEGORY);
+    }
+
+    /**
+     * @return {@code true} if a badge is displayed when timers are active; {@code false} otherwise.
+     */
+    public static boolean isActiveTimerBadgeDisplayed(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return prefs.getBoolean(KEY_DISPLAY_ACTIVE_TIMER_BADGE, DEFAULT_DISPLAY_ITEM_BADGE);
+    }
+
+    /**
+     * @return {@code true} if timers inside a category should be deleted when the category is deleted; {@code false} otherwise.
+     */
+    public static boolean areTimersDeletedWithCategory(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return prefs.getBoolean(KEY_DELETE_TIMERS_WITH_CATEGORY, DEFAULT_DELETE_ITEMS_WITH_CATEGORY);
+    }
+
+    /**
+     * @return {@code true} if floating action buttons to navigate between categories are displayed; {@code false} otherwise.
+     */
+    public static boolean areTimerCategoryNavigationButtonsDisplayed(@NonNull SharedPreferences prefs) {
+        // Default value must match the one in res/xml/settings_timer.xml
+        return prefs.getBoolean(KEY_DISPLAY_TIMER_CATEGORY_NAVIGATION_BUTTONS, DEFAULT_DISPLAY_CATEGORY_NAVIGATION_BUTTONS);
+    }
+
+    /**
      * @return the default duration in seconds to add to timer when the "Add Time" button is clicked.
      */
     public static int getDefaultTimeToAddToTimer(@NonNull SharedPreferences prefs) {
@@ -1204,7 +1260,7 @@ public final class SettingsDAO {
      */
     public static boolean areAlarmsSortedByCategory(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
-        return prefs.getBoolean(KEY_ENABLE_ALARM_SORTING_BY_CATEGORY, DEFAULT_ENABLE_ALARM_SORTING_BY_CATEGORY);
+        return prefs.getBoolean(KEY_ENABLE_ALARM_SORTING_BY_CATEGORY, DEFAULT_ENABLE_SORTING_BY_CATEGORY);
     }
 
     /**
@@ -1212,7 +1268,7 @@ public final class SettingsDAO {
      */
     public static long getDefaultAlarmCategory(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
-        String defaultCategoryIdStr = String.valueOf(Alarm.DEFAULT_CATEGORY_ID);
+        String defaultCategoryIdStr = String.valueOf(CategoryUtils.DEFAULT_CATEGORY_ID);
         final String categoryIdString = prefs.getString(KEY_DEFAULT_ALARM_CATEGORY, defaultCategoryIdStr);
         return Long.parseLong(categoryIdString);
     }
@@ -1229,7 +1285,7 @@ public final class SettingsDAO {
      */
     public static boolean isEnabledAlarmBadgeDisplayed(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
-        return prefs.getBoolean(KEY_DISPLAY_ENABLED_ALARM_BADGE, DEFAULT_DISPLAY_ENABLED_ALARM_BADGE);
+        return prefs.getBoolean(KEY_DISPLAY_ENABLED_ALARM_BADGE, DEFAULT_DISPLAY_ITEM_BADGE);
     }
 
     /**
@@ -1237,7 +1293,7 @@ public final class SettingsDAO {
      */
     public static boolean areAlarmsDeletedWithCategory(@NonNull SharedPreferences prefs) {
         // Default value must match the one in res/xml/settings_alarm.xml
-        return prefs.getBoolean(KEY_DELETE_ALARMS_WITH_CATEGORY, DEFAULT_DELETE_ALARMS_WITH_CATEGORY);
+        return prefs.getBoolean(KEY_DELETE_ALARMS_WITH_CATEGORY, DEFAULT_DELETE_ITEMS_WITH_CATEGORY);
     }
 
     /**
@@ -1919,7 +1975,7 @@ public final class SettingsDAO {
             final long hour = absoluteGMTOffset / HOUR_IN_MILLIS;
             final long minute = (absoluteGMTOffset / MINUTE_IN_MILLIS) % 60;
 
-            String locationName = null;
+            String locationName;
 
             // Edge case: UTC-12 covers only Baker Island and Howland Island.
             // Since they are uninhabited, the IANA database does not provide a specific
@@ -1940,18 +1996,14 @@ public final class SettingsDAO {
                 case "Pacific/Norfolk" -> locationName = context.getString(R.string.timezone_norfolk);
                 case "Antarctica/Macquarie" -> locationName = context.getString(R.string.timezone_macquarie);
                 default -> {
-                    // For all other time zones, retrieve the city name automatically
-                    if (SdkUtils.isAtLeastAndroid7()) {
-                        TimeZoneNames tzNames = TimeZoneNames.getInstance(locale);
-                        locationName = tzNames.getExemplarLocationName(id);
-                    }
+                    // Retrieve the localized city name automatically.
+                    final TimeZoneNames tzNames = TimeZoneNames.getInstance(locale);
+                    locationName = tzNames.getExemplarLocationName(id);
 
-                    // Fallback API < 24
-                    // Note: the city name will be in English regardless of the device language.
+                    // Fallback: manually extract the city from the ID.
                     if (locationName == null) {
-                        // Manually extract the city from the ID
-                        // (e.g., “America/Buenos_Aires” -> “Buenos Aires”)
-                        int lastSlashIndex = id.lastIndexOf('/');
+                        final int lastSlashIndex = id.lastIndexOf('/');
+
                         if (lastSlashIndex >= 0 && lastSlashIndex < id.length() - 1) {
                             locationName = id.substring(lastSlashIndex + 1).replace('_', ' ');
                         } else {

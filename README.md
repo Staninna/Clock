@@ -1,6 +1,6 @@
 <!--suppress CheckImageSize -->
 # <img width="24" height="24" alt="image" src="/fastlane/metadata/android/en-US/images/icon.png" /> Clock
-**Clock** is a customizable, privacy‑first, open-source clock app inspired by AOSP Clock.  
+**Clock** is a customizable, privacy‑first, open-source clock app inspired by AOSP DeskClock.  
 It combines modern design, powerful features, and transparency — giving you full control over your time.
 
 # 📑 Table of Contents
@@ -124,7 +124,8 @@ See the [LICENSE](LICENSE) file for full details.
 </details>
 
 # 🏅 Credits
-* 🖼️ **App icon** inspired by [LineageOS DeskClock](https://github.com/LineageOS/android_packages_apps_DeskClock), modified by [BlackyHawky](https://github.com/BlackyHawky)
+* 🖼️ App icon inspired by [LineageOS DeskClock](https://github.com/LineageOS/android_packages_apps_DeskClock), modified by [BlackyHawky](https://github.com/BlackyHawky)
+* 🎵 Default app ringtone by [Universfield](https://pixabay.com/users/universfield-28281460/)
 * 💻 Code references and inspiration from:
     * [LineageOS](https://github.com/LineageOS/android_packages_apps_DeskClock)
     * [crDroid Android](https://github.com/crdroidandroid/android_packages_apps_DeskClock)

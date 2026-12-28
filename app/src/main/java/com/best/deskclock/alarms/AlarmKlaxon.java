@@ -107,7 +107,9 @@ public final class AlarmKlaxon {
         boolean isRingtoneSilent = RingtoneUtils.RINGTONE_SILENT.equals(alarmInstance.mRingtone);
 
         final com.best.deskclock.fork.spotify.SpotifyAlarmRinger.Fallback playRingtone = ringtone -> { // fork: called below, by the Spotify ringer
-        if (!isRingtoneSilent) {
+        if (isRingtoneSilent) {
+            LogUtils.i("Playing silent ringtone for alarm");
+        } else {
             // Crescendo duration always in milliseconds
             final int crescendoDuration = (int) (alarmInstance.mCrescendoDuration * DateUtils.SECOND_IN_MILLIS);
             if (DeviceUtils.isUserUnlocked(appContext) && config.isAdvancedAudio) {
@@ -132,6 +134,8 @@ public final class AlarmKlaxon {
 
                 instance.getAsyncRingtonePlayer().play(ringtone, crescendoDuration); // fork: or Spotify's fallback
             }
+
+            LogUtils.i("AlarmKlaxon URI: " + alarmInstance.mRingtone);
         }
         }; // fork: end of playRingtone
         // fork: plays the alarm's ringtone with playRingtone, or Spotify content with Spotify (playRingtone is then the fallback)

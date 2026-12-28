@@ -8,10 +8,10 @@ package com.best.deskclock.utils;
 
 import static android.app.PendingIntent.FLAG_IMMUTABLE;
 import static android.app.PendingIntent.FLAG_UPDATE_CURRENT;
-
 import static com.best.deskclock.settings.PreferencesDefaultValues.*;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -48,6 +48,7 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 
 import com.best.deskclock.BuildConfig;
+import com.best.deskclock.DeskClock;
 import com.best.deskclock.R;
 import com.best.deskclock.data.DataModel;
 import com.best.deskclock.uicomponents.CustomDialog;
@@ -121,6 +122,22 @@ public class Utils {
     }
 
     /**
+     * @return {@code true} if the app is a Debug build; {@code false} otherwise.
+     */
+    @SuppressWarnings("SameReturnValue")
+    public static boolean isDebugBuild() {
+        return BuildConfig.IS_DEBUG_BUILD;
+    }
+
+    /**
+     * @return {@code true} if the app is a Nightly build; {@code false} otherwise.
+     */
+    @SuppressWarnings("SameReturnValue")
+    public static boolean isNightlyBuild() {
+        return BuildConfig.IS_NIGHTLY_BUILD;
+    }
+
+    /**
      * Update and return the PendingIntent corresponding to the given {@code intent}.
      *
      * @param context the Context in which the PendingIntent should start the activity
@@ -191,6 +208,25 @@ public class Utils {
     }
 
     /**
+     * Call from {@code onDismiss()} of a {@link DialogFragment} displayed over a screen that has an active search bar.
+     * This prevents the loss of focus on the search bar and of the text entered into it.
+     *
+     * <p>Call it <b>before</b> {@code super.onDismiss(dialog)}. Each dialog needs its own call, including
+     * a dialog opened from another dialog, because the request is consumed by a single menu invalidation.</p>
+     *
+     * <p>This does nothing if {@code activity} is {@code null} or is not a {@link DeskClock}, so it can be called safely
+     * from dialogs shown by other activities, such as the settings.</p>
+     *
+     * @param activity the host activity of the dialog, usually {@code getActivity()}
+     * @see DeskClock#setIgnoreNextMenuInvalidation(boolean)
+     */
+    public static void ignoreNextMenuInvalidation(@Nullable Activity activity) {
+        if (activity instanceof DeskClock deskClock) {
+            deskClock.setIgnoreNextMenuInvalidation(true);
+        }
+    }
+
+    /**
      * @return milliseconds since boot, including time spent in sleep.
      */
     public static long elapsedRealtime() {
@@ -209,9 +245,9 @@ public class Utils {
      */
     @StringRes
     public static int getStringResByBuildType(@StringRes int resId, @StringRes int resDebugId, @StringRes int resNightlyId) {
-        if (BuildConfig.IS_DEBUG_BUILD) {
+        if (isDebugBuild()) {
             return resDebugId;
-        } else if (BuildConfig.IS_NIGHTLY_BUILD) {
+        } else if (isNightlyBuild()) {
             return resNightlyId;
         } else {
             return resId;
@@ -296,13 +332,12 @@ public class Utils {
      */
     public static void applyAppLanguage(@NonNull String languageCode, boolean isResettingApp) {
         if (isResettingApp) {
-            if (BuildConfig.IS_DEBUG_BUILD || BuildConfig.IS_NIGHTLY_BUILD) {
+            if (isDebugBuild() || isNightlyBuild()) {
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(DEBUG_LANGUAGE_CODE));
             } else {
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList());
             }
         } else {
-
             if (DEFAULT_SYSTEM_LANGUAGE_CODE.equals(languageCode)) {
                 AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList());
             } else {
@@ -327,16 +362,13 @@ public class Utils {
     }
 
     /**
-     * Returns a context that points to device-protected storage on Android 7+,
-     * or the regular context on older versions.
+     * Returns a context that points to device-protected storage.
      *
      * @param context the base context
      * @return a context suitable for accessing device-protected storage
      */
     public static Context getSafeStorageContext(@NonNull Context context) {
-        return SdkUtils.isAtLeastAndroid7()
-            ? context.createDeviceProtectedStorageContext()
-            : context;
+        return context.createDeviceProtectedStorageContext();
     }
 
     /**
@@ -459,23 +491,17 @@ public class Utils {
      */
     @NonNull
     public static String getCountryFlag(@NonNull String timeZoneId) {
-        String region = null;
+        // Baker and Howland Islands.
+        final String region = "Etc/GMT+12".equals(timeZoneId) ? "UM" : android.icu.util.TimeZone.getRegion(timeZoneId);
 
-        if ("Etc/GMT+12".equals(timeZoneId)) {
-            // For Baker & Howland Islands
-            region = "UM";
-        } else if (SdkUtils.isAtLeastAndroid7()) {
-            // Use ICU to retrieve the country code for all other cases
-            region = android.icu.util.TimeZone.getRegion(timeZoneId);
-        }
+        if (region != null && region.matches("[A-Z]{2}") && !region.equals("ZZ")) {
+            final int firstLetter = Character.codePointAt(region, 0) - 'A' + 0x1F1E6;
+            final int secondLetter = Character.codePointAt(region, 1) - 'A' + 0x1F1E6;
 
-        if (region != null && region.length() == 2 && !region.equals("ZZ") && region.matches("^[A-Z]{2}$")) {
-            int firstLetter = Character.codePointAt(region, 0) - 'A' + 0x1F1E6;
-            int secondLetter = Character.codePointAt(region, 1) - 'A' + 0x1F1E6;
             return new String(Character.toChars(firstLetter)) + new String(Character.toChars(secondLetter));
         }
 
-        // Fallback for generic time zones (UTC, GMT) or pre-Nougat
+        // Generic time zones (UTC, GMT, etc.).
         return "🌐";
     }
 

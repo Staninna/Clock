@@ -19,6 +19,7 @@ import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.provider.ClockContract;
 import com.best.deskclock.provider.ClockProvider;
+import com.best.deskclock.utils.CategoryUtils;
 
 import org.json.JSONObject;
 import org.junit.Before;
@@ -46,7 +47,7 @@ public class AlarmMathStorageTest {
     private static Alarm createAlarm() {
         Alarm alarm = new Alarm(Alarm.INVALID_ID, true, 2030, 0, 2, 6, 30, true, "default", false, Weekdays.NONE, "Test", false,
             "content://settings/system/alarm_alert", false, 600, 10, -1, 0, 5, 0, 0, 0, "", 0, "tricky", false, "",
-            new long[]{Alarm.DEFAULT_CATEGORY_ID}, "", "", true);
+            new long[]{CategoryUtils.DEFAULT_CATEGORY_ID}, "", "", true);
         alarm.math.problemCount = 4;
         alarm.math.challengeEnabled = false;
         return alarm;

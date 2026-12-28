@@ -26,7 +26,6 @@ import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -43,6 +42,7 @@ import com.best.deskclock.base.BaseSettingsScreenFragment;
 import com.best.deskclock.base.KeepAliveService;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.provider.Alarm;
+import com.best.deskclock.setup.FirstLaunch;
 import com.best.deskclock.tiles.AlarmTileService;
 import com.best.deskclock.tiles.StopwatchTileService;
 import com.best.deskclock.tiles.TimerTileService;
@@ -53,7 +53,6 @@ import com.best.deskclock.utils.FileUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.NotificationUtils;
 import com.best.deskclock.utils.PermissionUtils;
-import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 
@@ -77,6 +76,8 @@ import java.util.zip.ZipOutputStream;
  * Application settings
  */
 public final class SettingsActivity extends CollapsingToolbarBaseActivity {
+
+    public static final String EXTRA_PREVIEW_FROM_SETTINGS = "extra_preview_from_settings";
 
     @Override
     protected String getActivityTitle() {
@@ -114,6 +115,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
         Preference mPermissionsManagement;
         Preference mPermissionMessage;
         Preference mBackupRestorePref;
+        Preference mDisplayOverviewScreenPref;
 
         private AlertDialog mRestartDialog;
 
@@ -135,18 +137,19 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                 final Context appContext = requireContext().getApplicationContext();
                 final int style = getAccentStyle();
                 final Typeface font = getGeneralTypeface();
+                final String languageCode = getLanguageCode();
 
                 AppExecutors.getBackgroundPool().execute(() -> {
                     try {
                         backupPreferences(appContext, uri);
 
                         AppExecutors.getMainThread().post(() ->
-                            CustomToast.show(appContext, style, font, R.string.toast_message_for_backup));
+                            CustomToast.show(appContext, style, font, languageCode, R.string.toast_message_for_backup));
                     } catch (Exception e) {
                         LogUtils.e("Error during backup", e);
 
                         AppExecutors.getMainThread().post(() ->
-                            CustomToast.show(appContext, style, font, R.string.toast_message_backup_error));
+                            CustomToast.show(appContext, style, font, languageCode, R.string.toast_message_backup_error));
                     }
                 });
             });
@@ -167,9 +170,10 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                 }
 
                 final Context appContext = requireContext().getApplicationContext();
+                final SharedPreferences prefs = getPrefs();
                 final int style = getAccentStyle();
                 final Typeface font = getGeneralTypeface();
-                final SharedPreferences prefs = getPrefs();
+                final String languageCode = getLanguageCode();
 
                 BackupAndRestoreManager.isRestoringBackupOrIsResettingApp = true;
 
@@ -208,7 +212,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                         AppExecutors.getMainThread().post(() -> {
                             BackupAndRestoreManager.isRestoringBackupOrIsResettingApp = false;
 
-                            CustomToast.show(appContext, style, font, R.string.toast_message_restore_error);
+                            CustomToast.show(appContext, style, font, languageCode, R.string.toast_message_restore_error);
                         });
                     }
                 });
@@ -236,6 +240,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
             mPermissionsManagement = findPreference(KEY_PERMISSIONS_MANAGEMENT);
             mPermissionMessage = findPreference(KEY_PERMISSION_MESSAGE);
             mBackupRestorePref = findPreference(KEY_BACKUP_RESTORE_PREFERENCES);
+            mDisplayOverviewScreenPref = findPreference(KEY_DISPLAY_OVERVIEW_SCREEN);
 
             if (savedInstanceState != null) {
                 mShowBackupRestoreDialog = savedInstanceState.getBoolean(KEY_SHOW_BACKUP_RESTORE_DIALOG, false);
@@ -244,13 +249,6 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
             setupPreferences();
 
             onRefreshPreferencesState();
-
-            requireActivity().getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-                @Override
-                public void handleOnBackPressed() {
-                    ThemeUtils.finishActivityWithTransition(requireActivity(), SettingsDAO.isFadeTransitionsEnabled(getPrefs()));
-                }
-            });
         }
 
         @Override
@@ -296,6 +294,12 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                     new PermissionsManagementActivity.PermissionsManagementFragment()
                 );
                 case KEY_BACKUP_RESTORE_PREFERENCES -> showBackupRestoreDialog();
+                case KEY_DISPLAY_OVERVIEW_SCREEN -> {
+                    final Intent setupScreenIntent = new Intent(requireContext(), FirstLaunch.class)
+                        .putExtra(EXTRA_PREVIEW_FROM_SETTINGS, true);
+
+                    ThemeUtils.startActivityWithFadeTransition(requireContext(), setupScreenIntent, isFadeTransitionEnabled());
+                }
             }
 
             return true;
@@ -309,6 +313,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                 case KEY_TIMER_SETTINGS -> SettingsDAO.isTimerTabVisible(getPrefs());
                 case KEY_STOPWATCH_SETTINGS -> SettingsDAO.isStopwatchTabVisible(getPrefs());
                 case KEY_PERMISSION_MESSAGE -> PermissionUtils.areEssentialPermissionsNotGranted(requireContext());
+                case KEY_DISPLAY_OVERVIEW_SCREEN -> Utils.isDebugBuild();
                 default -> super.isPreferenceVisible(pref, key);
             };
         }
@@ -340,6 +345,8 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
             mPermissionsManagement.setOnPreferenceClickListener(this);
 
             mBackupRestorePref.setOnPreferenceClickListener(this);
+
+            mDisplayOverviewScreenPref.setOnPreferenceClickListener(this);
 
             final SpannableStringBuilder builderPermissionMessage = new SpannableStringBuilder();
             final String messagePermission = requireContext().getString(R.string.settings_permission_message);
@@ -374,7 +381,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                             + "_backup_" + currentDateAndTime + ".zip")
                         .setType("application/zip");
 
-                    backupToFile.launch(intent);
+                    backupToFile.launch(intent, ThemeUtils.getFadeActivityOptions(requireContext(), isFadeTransitionEnabled()));
                 },
                 getString(R.string.restore_button_title),
                 (d, w) -> {
@@ -382,7 +389,7 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
                         .addCategory(Intent.CATEGORY_OPENABLE)
                         .setType("application/zip");
 
-                    restoreFromFile.launch(intent);
+                    restoreFromFile.launch(intent, ThemeUtils.getFadeActivityOptions(requireContext(), isFadeTransitionEnabled()));
                 },
                 (alertDialog -> alertDialog.setOnDismissListener(d -> mShowBackupRestoreDialog = false)),
                 CustomDialog.SoftInputMode.NONE
@@ -524,11 +531,9 @@ public final class SettingsActivity extends CollapsingToolbarBaseActivity {
             }
 
             // Required to update the tiles
-            if (SdkUtils.isAtLeastAndroid7()) {
-                TileService.requestListeningState(context, new ComponentName(context, AlarmTileService.class));
-                TileService.requestListeningState(context, new ComponentName(context, TimerTileService.class));
-                TileService.requestListeningState(context, new ComponentName(context, StopwatchTileService.class));
-            }
+            TileService.requestListeningState(context, new ComponentName(context, AlarmTileService.class));
+            TileService.requestListeningState(context, new ComponentName(context, TimerTileService.class));
+            TileService.requestListeningState(context, new ComponentName(context, StopwatchTileService.class));
         }
 
     }

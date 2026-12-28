@@ -57,7 +57,7 @@ import com.best.deskclock.uicomponents.toast.CustomToast;
 import com.best.deskclock.utils.FileUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.NotificationUtils;
-import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 
 import java.io.BufferedOutputStream;
@@ -108,6 +108,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
             final Context appContext = requireContext().getApplicationContext();
             final int style = getAccentStyle();
             final Typeface font = getGeneralTypeface();
+            final String languageCode = getLanguageCode();
 
             AppExecutors.getBackgroundPool().execute(() -> {
                 exportLogsAsZip(appContext, uri);
@@ -120,7 +121,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
                             showExportCompleteDialog();
                         }
                     } else {
-                        CustomToast.show(appContext, style, font, R.string.toast_message_for_backup);
+                        CustomToast.show(appContext, style, font, languageCode, R.string.toast_message_for_backup);
                     }
                 });
             });
@@ -196,7 +197,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
             public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater menuInflater) {
                 menu.clear();
 
-                if (BuildConfig.DEBUG || SettingsDAO.isDebugSettingsDisplayed(getPrefs())) {
+                if (Utils.isDebugBuild() || SettingsDAO.isDebugSettingsDisplayed(getPrefs())) {
                     menu.add(0, R.id.menu_bug_report, 0, R.string.log_backup_icon_title)
                         .setIcon(R.drawable.ic_bug_report)
                         .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
@@ -219,7 +220,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
                             .replace(" ", "_") + "_log_" + currentDateAndTime)
                         .setType("application/zip");
 
-                    exportLogs.launch(intent);
+                    exportLogs.launch(intent, ThemeUtils.getFadeActivityOptions(requireContext(), isFadeTransitionEnabled()));
                     return true;
                 } else if (item.getItemId() == R.id.menu_reset_settings) {
                     showResetSettingsDialog();
@@ -272,7 +273,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
                     getPrefs().edit().putBoolean(KEY_DISPLAY_DEBUG_SETTINGS, true).apply();
                     getPrefs().edit().putBoolean(KEY_ENABLE_LOCAL_LOGGING, true).apply();
 
-                    CustomToast.show(requireContext().getApplicationContext(), getAccentStyle(), getGeneralTypeface(),
+                    CustomToast.show(requireContext().getApplicationContext(), getAccentStyle(), getGeneralTypeface(), getLanguageCode(),
                         R.string.toast_message_debug_displayed);
                     requireActivity().recreate();
                 }
@@ -299,7 +300,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
 
                 getPrefs().edit().putBoolean(KEY_DISPLAY_DEBUG_SETTINGS, false).apply();
 
-                CustomToast.show(requireContext().getApplicationContext(), getAccentStyle(), getGeneralTypeface(),
+                CustomToast.show(requireContext().getApplicationContext(), getAccentStyle(), getGeneralTypeface(), getLanguageCode(),
                     R.string.toast_message_debug_hidden);
             }
 
@@ -341,9 +342,9 @@ public class AboutFragment extends BaseSettingsScreenFragment
         switch (prefKey) {
             case KEY_ABOUT_WHATS_NEW -> {
                 String version = BuildConfig.VERSION_NAME;
-                if (BuildConfig.IS_DEBUG_BUILD) {
+                if (Utils.isDebugBuild()) {
                     version = version.replace("-debug", "");
-                } else if (BuildConfig.IS_NIGHTLY_BUILD) {
+                } else if (Utils.isNightlyBuild()) {
                     version = version.replace(BuildConfig.VERSION_NAME, "nightly" + "-" + BuildConfig.COMMIT_NUMBER);
                 }
                 link = "https://github.com/BlackyHawky/Clock/releases/tag/" + version;
@@ -422,7 +423,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
             R.string.app_label, R.string.app_label_debug, R.string.app_label_nightly)
         );
 
-        if (BuildConfig.IS_DEBUG_BUILD) {
+        if (Utils.isDebugBuild()) {
             mVersionPref.setSelectable(false);
             mVersionPref.setOnPreferenceClickListener(null);
         } else {
@@ -503,11 +504,9 @@ public class AboutFragment extends BaseSettingsScreenFragment
             AppExecutors.getMainThread().post(() -> {
                 Utils.stopService(appContext, KeepAliveService.class);
 
-                if (SdkUtils.isAtLeastAndroid7()) {
-                    TileService.requestListeningState(appContext, new ComponentName(appContext, AlarmTileService.class));
-                    TileService.requestListeningState(appContext, new ComponentName(appContext, TimerTileService.class));
-                    TileService.requestListeningState(appContext, new ComponentName(appContext, StopwatchTileService.class));
-                }
+                TileService.requestListeningState(appContext, new ComponentName(appContext, AlarmTileService.class));
+                TileService.requestListeningState(appContext, new ComponentName(appContext, TimerTileService.class));
+                TileService.requestListeningState(appContext, new ComponentName(appContext, StopwatchTileService.class));
 
                 BackupAndRestoreManager.appNeedsRestart = true;
 
@@ -534,13 +533,13 @@ public class AboutFragment extends BaseSettingsScreenFragment
      * Applies the default accent color and locale for debug and nightly builds.
      */
     private void applyDebugAndNightlyDefaults(@NonNull SharedPreferences.Editor editor) {
-        if (BuildConfig.IS_DEBUG_BUILD) {
+        if (Utils.isDebugBuild()) {
             editor.putString(KEY_ACCENT_COLOR, RED_ACCENT_COLOR);
-        } else if (BuildConfig.IS_NIGHTLY_BUILD) {
+        } else if (Utils.isNightlyBuild()) {
             editor.putString(KEY_ACCENT_COLOR, PURPLE_ACCENT_COLOR);
         }
 
-        if (BuildConfig.IS_DEBUG_BUILD || BuildConfig.IS_NIGHTLY_BUILD) {
+        if (Utils.isDebugBuild() || Utils.isNightlyBuild()) {
             editor.putString(KEY_LANGUAGE_CODE, DEBUG_LANGUAGE_CODE);
         }
     }
@@ -673,11 +672,14 @@ public class AboutFragment extends BaseSettingsScreenFragment
             (d, w) -> {
                 final int style = getAccentStyle();
                 final Typeface font = getGeneralTypeface();
+                final String languageCode = getLanguageCode();
 
                 AppExecutors.getBackgroundPool().execute(() -> {
                     LogUtils.clearSavedLocalLogs(appContext);
 
-                    AppExecutors.getMainThread().post(() -> CustomToast.show(appContext, style, font, R.string.toast_message_log_deleted));
+                    AppExecutors.getMainThread().post(() -> CustomToast.show(
+                        appContext, style, font, languageCode, R.string.toast_message_log_deleted)
+                    );
                 });
             },
             getString(android.R.string.cancel),

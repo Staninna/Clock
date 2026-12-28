@@ -7,14 +7,18 @@
 package com.best.deskclock.data;
 
 import static com.best.deskclock.data.Timer.State.RESET;
+import static com.best.deskclock.settings.PreferencesKeys.*;
 
+import android.annotation.SuppressLint;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.best.deskclock.data.Timer.State;
+import com.best.deskclock.utils.CategoryUtils;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,102 +30,7 @@ import java.util.Set;
  * This class encapsulates the transfer of data between {@link Timer} domain objects and their
  * permanent storage in {@link SharedPreferences}.
  */
-public final class TimerDAO {
-
-    /**
-     * Key to a preference that stores the set of timer ids.
-     */
-    public static final String TIMER_IDS = "timers_list";
-
-    /**
-     * Key to a preference that stores the id to assign to the next timer.
-     */
-    private static final String NEXT_TIMER_ID = "next_timer_id";
-
-    /**
-     * Prefix for a key to a preference that stores the state of the timer.
-     */
-    public static final String STATE = "timer_state_";
-
-    /**
-     * Prefix for a key to a preference that stores the original timer length at creation.
-     */
-    private static final String LENGTH = "timer_setup_timet_";
-
-    /**
-     * Prefix for a key to a preference that stores the total timer length with additions.
-     */
-    private static final String TOTAL_LENGTH = "timer_original_timet_";
-
-    /**
-     * Prefix for a key to a preference that stores the last start time of the timer.
-     */
-    private static final String LAST_START_TIME = "timer_start_time_";
-
-    /**
-     * Prefix for a key to a preference that stores the epoch time when the timer last started.
-     */
-    private static final String LAST_WALL_CLOCK_TIME = "timer_wall_clock_time_";
-
-    /**
-     * Prefix for a key to a preference that stores the remaining time before expiry.
-     */
-    private static final String REMAINING_TIME = "timer_time_left_";
-
-    /**
-     * Prefix for a key to a preference that stores the label of the timer.
-     */
-    private static final String LABEL = "timer_label_";
-
-    /**
-     * Prefix for a key to a preference that stores the time of the "Add time" button.
-     */
-    public static final String BUTTON_TIME = "timer_button_time_";
-
-    /**
-     * Prefix for a key to a preference that stores the time of the "Remove time" button.
-     */
-    public static final String BUTTON_REMOVE_TIME = "timer_button_remove_time_";
-
-    /**
-     * Prefix for a key to a preference that stores the timer ringtone.
-     */
-    public static final String TIMER_RINGTONE = "timer_ringtone_";
-
-    /**
-     * Prefix for a key to a preference that stores the timer auto silence.
-     */
-    private static final String AUTO_SILENCE = "timer_auto_silence_";
-
-    /**
-     * Prefix for a key to a preference that stores the timer auto silence.
-     */
-    private static final String VOLUME_CRESCENDO = "timer_volume_crescendo_";
-
-    /**
-     * Prefix for a key to a preference that signals the timer should vibrate when it expires.
-     */
-    private static final String VIBRATE = "timer_vibrate_";
-
-    /**
-     * Prefix for a key to a preference that signals the timer should vibrate with a vibration pattern when it expires.
-     */
-    private static final String VIBRATION_PATTERN = "timer_vibration_pattern_";
-
-    /**
-     * Prefix for a key to a preference that signals the flash should turn on when timers expire.
-     */
-    private static final String FLASH_ON = "timer_flash_on_";
-
-    /**
-     * Prefix for a key to a preference that signals media should stop when timers expire.
-     */
-    private static final String TURN_OFF_MEDIA = "timer_turn_off_media_";
-
-    /**
-     * Prefix for a key to a preference that signals the timer should be deleted on first reset.
-     */
-    public static final String DELETE_AFTER_USE = "timer_delete_after_use_";
+final class TimerDAO {
 
     private TimerDAO() {
     }
@@ -163,7 +72,7 @@ public final class TimerDAO {
 
                 String uriString = prefs.getString(TIMER_RINGTONE + id, null);
 
-                if (uriString == null || uriString.isEmpty() || uriString.equals("null")) {
+                if (TextUtils.isEmpty(uriString) || uriString.equals("null")) {
                     uriString = ringtoneFallback.toString();
                 }
 
@@ -176,10 +85,11 @@ public final class TimerDAO {
                 final boolean flashOn = prefs.getBoolean(FLASH_ON + id, defaultFlashOnFallback);
                 final boolean turnOffMedia = prefs.getBoolean(TURN_OFF_MEDIA + id, false);
                 final boolean deleteAfterUse = prefs.getBoolean(DELETE_AFTER_USE + id, false);
+                final long[] categoryIds = CategoryUtils.parseCategoryIds(prefs.getString(CATEGORY_IDS + id, null));
 
                 timers.add(new Timer(id, state, length, totalLength, lastStartTime, lastWallClockTime, remainingTime, label, buttonAddTime,
                     buttonRemoveTime, ringtone, autoSilenceDuration, volumeCrescendoDuration, vibrate, vibrationPattern, flashOn,
-                    turnOffMedia, deleteAfterUse)
+                    turnOffMedia, deleteAfterUse, categoryIds)
                 );
             }
         }
@@ -224,6 +134,7 @@ public final class TimerDAO {
         editor.putBoolean(FLASH_ON + id, timer.isFlashOn());
         editor.putBoolean(TURN_OFF_MEDIA + id, timer.getTurnOffMedia());
         editor.putBoolean(DELETE_AFTER_USE + id, timer.getDeleteAfterUse());
+        editor.putString(CATEGORY_IDS + id, CategoryUtils.formatCategoryIds(timer.getCategoryIds()));
 
         editor.apply();
 
@@ -231,7 +142,7 @@ public final class TimerDAO {
         return new Timer(id, timer.getState(), timer.getLength(), timer.getTotalLength(), timer.getLastStartTime(),
             timer.getLastWallClockTime(), timer.getRemainingTime(), timer.getLabel(), timer.getButtonAddTime(), timer.getButtonRemoveTime(),
             timer.getRingtoneUri(), timer.getAutoSilence(), timer.getVolumeCrescendoDuration(), timer.isVibrate(),
-            timer.getVibrationPattern(), timer.isFlashOn(), timer.getTurnOffMedia(), timer.getDeleteAfterUse()
+            timer.getVibrationPattern(), timer.isFlashOn(), timer.getTurnOffMedia(), timer.getDeleteAfterUse(), timer.getCategoryIds()
         );
     }
 
@@ -263,6 +174,7 @@ public final class TimerDAO {
         editor.putBoolean(FLASH_ON + id, timer.isFlashOn());
         editor.putBoolean(TURN_OFF_MEDIA + id, timer.getTurnOffMedia());
         editor.putBoolean(DELETE_AFTER_USE + id, timer.getDeleteAfterUse());
+        editor.putString(CATEGORY_IDS + id, CategoryUtils.formatCategoryIds(timer.getCategoryIds()));
 
         editor.apply();
     }
@@ -303,11 +215,37 @@ public final class TimerDAO {
         editor.remove((FLASH_ON + id));
         editor.remove(TURN_OFF_MEDIA + id);
         editor.remove(DELETE_AFTER_USE + id);
+        editor.remove(CATEGORY_IDS + id);
 
         editor.apply();
+    }
+
+    /**
+     * Update the default timer ringtone.
+     * This is only necessary when updating the app to version 2.42.
+     */
+    @SuppressLint("ApplySharedPref")
+    static boolean migrateDefaultTimerRingtone(@NonNull SharedPreferences prefs, @NonNull Set<String> oldUris, @NonNull Uri newUri) {
+        Set<String> timerIds = new HashSet<>(prefs.getStringSet(TIMER_IDS, Collections.emptySet()));
+
+        SharedPreferences.Editor editor = prefs.edit();
+        boolean changed = false;
+
+        for (String timerId : timerIds) {
+            String key = TIMER_RINGTONE + timerId;
+            String storedUri = prefs.getString(key, null);
+
+            if (oldUris.contains(storedUri)) {
+                editor.putString(key, newUri.toString());
+                changed = true;
+            }
+        }
+
+        return !changed || editor.commit();
     }
 
     private static Set<String> getTimerIds(@NonNull SharedPreferences prefs) {
         return prefs.getStringSet(TIMER_IDS, Collections.emptySet());
     }
+
 }

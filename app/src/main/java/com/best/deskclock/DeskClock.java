@@ -79,6 +79,7 @@ import com.best.deskclock.settings.SettingsActivity;
 import com.best.deskclock.setup.FirstLaunch;
 import com.best.deskclock.stopwatch.StopwatchFragment;
 import com.best.deskclock.stopwatch.StopwatchReceiver;
+import com.best.deskclock.timer.TimerFragment;
 import com.best.deskclock.timer.TimerService;
 import com.best.deskclock.uicomponents.CustomTooltip;
 import com.best.deskclock.uicomponents.FabContainer;
@@ -199,6 +200,13 @@ public class DeskClock extends BaseActivity implements FabContainer {
     private boolean mIgnoreNextMenuInvalidation = false;
 
     /**
+     * Clears {@link #mIgnoreNextMenuInvalidation} if no menu invalidation consumed it, so that a request made by
+     * {@link #setIgnoreNextMenuInvalidation(boolean)} cannot swallow a later invalidation that has nothing to do with
+     * the dialog.
+     */
+    private final Runnable mClearIgnoreMenuInvalidation = () -> mIgnoreNextMenuInvalidation = false;
+
+    /**
      * {@code true} when the user is actively scrolling between tabs.
      */
     private boolean mIsScrollingTabs = false;
@@ -283,7 +291,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
     }
 
     @Override
-    public void onNewIntent(@NonNull Intent newIntent) {
+    protected void onNewIntent(@NonNull Intent newIntent) {
         super.onNewIntent(newIntent);
 
         // Fragments may query the latest intent for information, so update the intent.
@@ -293,6 +301,10 @@ public class DeskClock extends BaseActivity implements FabContainer {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (isFirstLaunch()) {
+            return;
+        }
 
         restoreStateAfterDebugDeployment();
 
@@ -311,10 +323,6 @@ public class DeskClock extends BaseActivity implements FabContainer {
         }
 
         mBinding = DeskClockBinding.inflate(getLayoutInflater());
-
-        if (isFirstLaunch()) {
-            return;
-        }
 
         mFontPath = SettingsDAO.getGeneralFont(getPrefs());
         final String digitalClockFont = SettingsDAO.getDigitalClockFont(getPrefs());
@@ -463,11 +471,11 @@ public class DeskClock extends BaseActivity implements FabContainer {
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == R.id.menu_settings) {
             final Intent settingIntent = new Intent(this, SettingsActivity.class);
-            startActivity(settingIntent);
+            ThemeUtils.startActivityWithFadeTransition(this, settingIntent, isFadeTransitionEnabled());
             return true;
         } else if (item.getItemId() == R.id.menu_permission) {
             final Intent permissionManagementIntent = new Intent(this, PermissionsManagementActivity.class);
-            startActivity(permissionManagementIntent);
+            ThemeUtils.startActivityWithFadeTransition(this, permissionManagementIntent, isFadeTransitionEnabled());
             return true;
         }
 
@@ -537,7 +545,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
     }
 
     private void restoreStateAfterDebugDeployment() {
-        if (!BuildConfig.IS_DEBUG_BUILD) {
+        if (!Utils.isDebugBuild()) {
             return;
         }
 
@@ -735,18 +743,6 @@ public class DeskClock extends BaseActivity implements FabContainer {
             } else {
                 LogUtils.v("Rapid FAB click ignored for Alarm/Timer to prevent double actions.");
             }
-        });
-
-        mBinding.leftButton.setOnLongClickListener(v -> {
-            CustomTooltip.showAbove(
-                v, mGeneralTypeface, getDisplayMetrics(), mBinding.leftButton.getContentDescription().toString(), true);
-            return true;
-        });
-
-        mBinding.rightButton.setOnLongClickListener(v -> {
-            CustomTooltip.showAbove(
-                v, mGeneralTypeface, getDisplayMetrics(), mBinding.rightButton.getContentDescription().toString(), true);
-            return true;
         });
 
         final long duration = AnimatorUtils.SHORT_ANIMATION_DURATION;
@@ -1299,12 +1295,31 @@ public class DeskClock extends BaseActivity implements FabContainer {
     }
 
     /**
-     * Sets whether the activity should ignore the next menu invalidation.
+     * Sets whether the next menu invalidation must be ignored.
      *
-     * @param ignore {@code true} to ignore the next menu invalidation.
+     * <p>Rebuilding the toolbar menu collapses the {@code SearchView} of the Alarm and Timer screens, which clears the text
+     * typed by the user and its focus. Android requests such a rebuild when a dialog is dismissed, so callers
+     * arm this flag just before that happens.</p>
+     *
+     * <p>The flag is single-use: the next call to {@link #invalidateMenu()} or {@link #invalidateOptionsMenu()} is swallowed,
+     * whoever requested it, and the flag is then cleared. If no invalidation occurs within 500 ms, the flag is cleared
+     * automatically so that it cannot swallow an unrelated, legitimate invalidation later (for example when the
+     * selected tab changes). Calling this method again restarts the delay.</p>
+     *
+     * @param ignore {@code true} to ignore the next menu invalidation, {@code false} to cancel a pending request.
+     * @see Utils#ignoreNextMenuInvalidation(android.app.Activity)
      */
     public void setIgnoreNextMenuInvalidation(boolean ignore) {
         mIgnoreNextMenuInvalidation = ignore;
+
+        final View decorView = getWindow().getDecorView();
+        decorView.removeCallbacks(mClearIgnoreMenuInvalidation);
+
+        if (ignore) {
+            // The automatic invalidation follows the dismissal within a few frames: do not let a flag
+            // that was never consumed swallow a legitimate invalidation later.
+            decorView.postDelayed(mClearIgnoreMenuInvalidation, 500);
+        }
     }
 
     /**
@@ -1409,7 +1424,17 @@ public class DeskClock extends BaseActivity implements FabContainer {
         @Override
         public void onPageSelected(int position) {
             DeskClockFragment fragment = mFragmentTabPagerAdapter.getDeskClockFragment(position);
+
             fragment.selectTab();
+
+            // Re-evaluate the Timer's back callback whenever the selected tab changes, whether we arrive on the
+            // Timer tab or leave it. Otherwise, a callback left enabled while the timer setup view is displayed
+            // would stay active on the other tabs and prevent the predictive back-to-home animation.
+            // The fragment is only fetched if it already exists, to avoid instantiating it needlessly.
+            TimerFragment timerFragment = mFragmentTabPagerAdapter.getExistingTimerFragment();
+            if (timerFragment != null) {
+                timerFragment.updateBackCallback();
+            }
 
             if (fragment instanceof AlarmFragment alarmFragment) {
                 alarmFragment.hideSideButtonsOnlyAnimated();
@@ -1487,7 +1512,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
                             SettingsDAO.getAccentColor(prefs),
                             SettingsDAO.getNightAccentColor(prefs));
 
-                        CustomToast.show(DeskClock.this, style, mGeneralTypeface, R.string.app_message_error);
+                        CustomToast.show(DeskClock.this, style, mGeneralTypeface, getLanguageCode(), R.string.app_message_error);
                     }
                 });
             }

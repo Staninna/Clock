@@ -37,7 +37,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.hardware.camera2.CameraManager;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -50,7 +49,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -78,6 +76,7 @@ import com.best.deskclock.utils.ClockUtils;
 import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.InsetsUtils;
 import com.best.deskclock.utils.LogUtils;
+import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
@@ -94,7 +93,6 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
     private Typeface mAlarmTypeface;
     private Typeface mAlarmBoldTypeface;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
-    private boolean mIsFadeTransition;
     private float mAlarmTitleFontSize;
     private int mAlarmTitleColor;
     private int mAlarmButtonColor;
@@ -159,7 +157,6 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
 
         mAreSnoozedOrDismissedAlarmVibrationsEnabled = SettingsDAO.areSnoozedOrDismissedAlarmVibrationsEnabled(getPrefs());
         mAlarmFontPath = SettingsDAO.getAlarmFont(getPrefs());
-        mIsFadeTransition = SettingsDAO.isFadeTransitionsEnabled(getPrefs());
         mIsSwipeActionEnabled = SettingsDAO.isSwipeActionEnabled(getPrefs());
         mIsSnoozeSelectorDisplayed = SettingsDAO.isSnoozeSelectorDisplayed(getPrefs());
         mAlarmTitleFontSize = SettingsDAO.getAlarmTitleFontSize(getPrefs());
@@ -280,13 +277,6 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
         updateSnoozeText();
 
         initRingtoneTitle();
-
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                finishActivity();
-            }
-        });
     }
 
     @Override
@@ -1269,7 +1259,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
         final Drawable musicIcon;
 
         if (previewRingtoneStr == null) {
-            ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            ringtoneUri = RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI;
         } else {
             ringtoneUri = previewRingtoneStr.isEmpty() ? null : Uri.parse(previewRingtoneStr);
         }
@@ -1364,7 +1354,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
     }
 
     private void finishActivity() {
-        ThemeUtils.finishActivityWithTransition(this, mIsFadeTransition);
+        ThemeUtils.finishActivityWithFadeTransition(this, isFadeTransitionEnabled());
     }
 
 }

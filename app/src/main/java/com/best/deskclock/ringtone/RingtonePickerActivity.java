@@ -310,16 +310,26 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
 
         mAddButtonBinding.addRingtoneButton.setOnClickListener(v -> {
             stopPlayingRingtone(getSelectedRingtoneHolder(), false);
-            getActivityOnClick.launch(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+
+            final Intent selectRingtoneIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addFlags(FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("audio/*"));
+                .setType("audio/*");
+
+            getActivityOnClick.launch(
+                selectRingtoneIntent, ThemeUtils.getFadeActivityOptions(this, isFadeTransitionEnabled())
+            );
         });
 
         mAddButtonBinding.addRingtoneButton.setOnLongClickListener(v -> {
             stopPlayingRingtone(getSelectedRingtoneHolder(), false);
-            getActivityOnLongClick.launch(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                .addFlags(FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
+
+            final Intent selectRingtoneIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(FLAG_GRANT_READ_URI_PERMISSION | FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+
+            getActivityOnLongClick.launch(
+                selectRingtoneIntent, ThemeUtils.getFadeActivityOptions(this, isFadeTransitionEnabled())
+            );
 
             return true;
         });
@@ -336,8 +346,6 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
         applyWindowInsets();
 
         boolean isAmoledDarkMode = AMOLED_DARK_MODE.equals(SettingsDAO.getDarkMode(getPrefs()));
-
-        mDialogProgressBinding.dialogProgressText.setTypeface(getGeneralTypeface());
 
         mRingtoneAdapter = new RingtoneAdapter(this, getFontsConfig(), getScreenConfig(), isAmoledDarkMode, mIsAutoPlayEnabled,
             new RingtoneAdapter.OnRingtoneClickListener() {
@@ -835,9 +843,9 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
     private void removeCustomRingtoneAsync(@NonNull Uri removeUri) {
         final Context appContext = getApplicationContext();
         final ContentResolver cr = appContext.getContentResolver();
+        final Uri systemDefaultRingtoneUri = RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI;
 
         AppExecutors.getDiskIO().execute(() -> {
-            final Uri systemDefaultRingtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             AlarmUpdateHandler alarmUpdateHandler = null;
 
             // Update all alarms that use the custom ringtone to use the system default.
@@ -962,6 +970,7 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
 
         final Context appContext = getApplicationContext();
         final ContentResolver cr = appContext.getContentResolver();
+        final Uri systemDefaultRingtoneUri = RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI;
 
         AppExecutors.getDiskIO().execute(() -> {
             final Set<Uri> customUris = new HashSet<>();
@@ -970,7 +979,6 @@ public class RingtonePickerActivity extends CollapsingToolbarBaseActivity
                 customUris.add(ringtone.getUri());
             }
 
-            final Uri systemDefaultRingtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             AlarmUpdateHandler alarmUpdateHandler = null;
 
             // Update all alarms that use one of these ringtones

@@ -26,7 +26,6 @@ import android.graphics.drawable.AnimatedStateListDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.os.Bundle;
 import android.util.DisplayMetrics;
 import android.view.ActionMode;
 import android.view.ContextThemeWrapper;
@@ -47,7 +46,6 @@ import androidx.annotation.AttrRes;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.view.menu.ActionMenuItemView;
 import androidx.appcompat.widget.ActionMenuView;
 import androidx.appcompat.widget.Toolbar;
@@ -62,6 +60,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.best.deskclock.R;
 import com.best.deskclock.data.SettingsDAO;
 import com.best.deskclock.uicomponents.CustomTooltip;
+import com.best.deskclock.uidata.UiConfig;
 import com.google.android.material.color.MaterialColors;
 
 import java.io.File;
@@ -492,7 +491,6 @@ public class ThemeUtils {
      * @param displayMetrics the display metrics containing screen size and density
      */
     public static void applyToolbarTooltips(@NonNull Toolbar toolbar, @NonNull Typeface typeface, @NonNull DisplayMetrics displayMetrics) {
-
         for (int i = 0; i < toolbar.getChildCount(); i++) {
             View child = toolbar.getChildAt(i);
 
@@ -534,35 +532,39 @@ public class ThemeUtils {
     /**
      * Apply a Material Expressive background to a group of views.
      */
-    public static void applyExpressiveBackgroundsToGroup(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                                         boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed,
-                                                         boolean isAmoledDarkMode, @NonNull View... views) {
+    public static void applyExpressiveBackgroundsToGroup(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle,
+                                                         @ColorInt Integer noBackgroundColor, @NonNull View... views) {
 
-        List<View> visibleViews = new ArrayList<>();
+        int totalCount = 0;
+
         for (View view : views) {
             if (view.getVisibility() == View.VISIBLE) {
-                visibleViews.add(view);
+                totalCount++;
             }
         }
 
-        int totalCount = visibleViews.size();
         if (totalCount == 0) {
             return;
         }
 
-        Integer backgroundColor = null;
-        if (!isCardBackgroundDisplayed) {
-            backgroundColor = MaterialColors.getColor(
-                context, com.google.android.material.R.attr.colorSurfaceContainerLowest, Color.BLACK);
-        }
+        int position = 0;
 
-        for (int i = 0; i < totalCount; i++) {
-            View view = visibleViews.get(i);
+        for (View view : views) {
+            if (view.getVisibility() != View.VISIBLE) {
+                continue;
+            }
 
-            Drawable cardBackground = expressiveCardBackgroundWithColor(context, displayMetrics, isCardBackgroundDisplayed,
-                isCardBorderDisplayed, isAmoledDarkMode, i, totalCount, backgroundColor);
+            Drawable cardBackground = expressiveCardBackgroundWithColor(
+                context,
+                cardStyle,
+                position,
+                totalCount,
+                !cardStyle.isBackgroundDisplayed() ? noBackgroundColor : null
+            );
 
-            view.setBackground(rippleDrawable(context, cardBackground));
+            view.setBackground(rippleDrawable(cardBackground, cardStyle.rippleColorPrimary()));
+
+            position++;
         }
     }
 
@@ -570,88 +572,73 @@ public class ThemeUtils {
      * @return a Material card.
      */
     @NonNull
-    public static Drawable cardBackground(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                          boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed, boolean isAmoledDarkMode) {
-
+    public static Drawable cardBackground(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle) {
         final GradientDrawable gradientDrawable = new GradientDrawable();
-        final float radius = dpToPx(18, displayMetrics);
+        gradientDrawable.setCornerRadius(cardStyle.largeRadius());
 
-        gradientDrawable.setCornerRadius(radius);
-
-        return applyCardStyle(
-            context, displayMetrics, isCardBackgroundDisplayed, isCardBorderDisplayed, isAmoledDarkMode, gradientDrawable, null);
+        return applyCardStyle(context, cardStyle, gradientDrawable, null);
     }
 
     /**
      * @return a Material Expressive card.
      */
     @NonNull
-    public static Drawable expressiveCardBackground(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                                    boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed,
-                                                    boolean isAmoledDarkMode, int position, int totalCount) {
+    public static Drawable expressiveCardBackground(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle, int position,
+                                                    int totalCount) {
 
-        return buildExpressiveCard(context, displayMetrics, isCardBackgroundDisplayed, isCardBorderDisplayed, isAmoledDarkMode, position,
-            totalCount, false, null);
+        return buildExpressiveCard(context, cardStyle, position, totalCount, false, null);
     }
 
     /**
      * @return a Material Expressive card with a custom background color.
      */
     @NonNull
-    public static Drawable expressiveCardBackgroundWithColor(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                                             boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed,
-                                                             boolean isAmoledDarkMode, int position, int totalCount,
-                                                             @ColorInt Integer color) {
+    public static Drawable expressiveCardBackgroundWithColor(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle,
+                                                             int position, int totalCount, @ColorInt Integer color) {
 
-        return buildExpressiveCard(context, displayMetrics, isCardBackgroundDisplayed, isCardBorderDisplayed, isAmoledDarkMode, position,
-            totalCount, false, color);
+        return buildExpressiveCard(context, cardStyle, position, totalCount, false, color);
     }
 
     /**
      * @return a Material Expressive card for the landscape mode.
      */
     @NonNull
-    public static Drawable expressiveCardBackgroundForLandscape(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                                                boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed,
-                                                                boolean isAmoledDarkMode, int position, int totalCount) {
+    public static Drawable expressiveCardBackgroundForLandscape(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle,
+                                                                int position, int totalCount) {
 
-        return buildExpressiveCard(context, displayMetrics, isCardBackgroundDisplayed, isCardBorderDisplayed, isAmoledDarkMode, position,
-            totalCount, true, null);
+        return buildExpressiveCard(context, cardStyle, position, totalCount, true, null);
     }
 
     /**
      * Convenience method for creating a Material Expressive card.
      */
     @NonNull
-    private static Drawable buildExpressiveCard(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                                boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed, boolean isAmoledDarkMode,
-                                                int position, int totalCount, boolean isHorizontal, @ColorInt Integer color) {
+    private static Drawable buildExpressiveCard(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle, int position,
+                                                int totalCount, boolean isHorizontal, @ColorInt Integer color) {
 
-        final float largeRadius = dpToPx(18, displayMetrics);
-        final float smallRadius = dpToPx(4, displayMetrics);
         final GradientDrawable gradientDrawable = new GradientDrawable();
 
         if (totalCount <= 1) {
-            gradientDrawable.setCornerRadius(largeRadius);
+            gradientDrawable.setCornerRadius(cardStyle.largeRadius());
         } else if (position == 0) {
             // First horizontal item
             if (isHorizontal) {
                 if (isRTL(context)) {
                     // RTL : rounded on the right, square on the left
                     gradientDrawable.setCornerRadii(new float[]{
-                        smallRadius, smallRadius, largeRadius, largeRadius,
-                        largeRadius, largeRadius, smallRadius, smallRadius});
+                        cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.largeRadius(), cardStyle.largeRadius(),
+                        cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.smallRadius(), cardStyle.smallRadius()});
                 } else {
                     // LTR : rounded on the left, square on the right
                     gradientDrawable.setCornerRadii(new float[]{
-                        largeRadius, largeRadius, smallRadius, smallRadius,
-                        smallRadius, smallRadius, largeRadius, largeRadius});
+                        cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.smallRadius(), cardStyle.smallRadius(),
+                        cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.largeRadius(), cardStyle.largeRadius()});
                 }
             } else {
                 // First vertical item: rounded at the top, square at the bottom
                 gradientDrawable.setCornerRadii(new float[]{
-                    largeRadius, largeRadius, largeRadius, largeRadius,
-                    smallRadius, smallRadius, smallRadius, smallRadius});
+                    cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.largeRadius(),
+                    cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.smallRadius()});
             }
         } else if (position == totalCount - 1) {
             // Last horizontal item
@@ -659,27 +646,26 @@ public class ThemeUtils {
                 if (isRTL(context)) {
                     // RTL : square on the right, rounded on the left
                     gradientDrawable.setCornerRadii(new float[]{
-                        largeRadius, largeRadius, smallRadius, smallRadius,
-                        smallRadius, smallRadius, largeRadius, largeRadius});
+                        cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.smallRadius(), cardStyle.smallRadius(),
+                        cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.largeRadius(), cardStyle.largeRadius()});
                 } else {
                     // LTR : square on the left, rounded on the right
                     gradientDrawable.setCornerRadii(new float[]{
-                        smallRadius, smallRadius, largeRadius, largeRadius,
-                        largeRadius, largeRadius, smallRadius, smallRadius});
+                        cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.largeRadius(), cardStyle.largeRadius(),
+                        cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.smallRadius(), cardStyle.smallRadius()});
                 }
             } else {
                 // Last vertical item: square at the top, rounded at the bottom
                 gradientDrawable.setCornerRadii(new float[]{
-                    smallRadius, smallRadius, smallRadius, smallRadius,
-                    largeRadius, largeRadius, largeRadius, largeRadius});
+                    cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.smallRadius(), cardStyle.smallRadius(),
+                    cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.largeRadius(), cardStyle.largeRadius()});
             }
         } else {
             // Middle item: completely square
-            gradientDrawable.setCornerRadius(smallRadius);
+            gradientDrawable.setCornerRadius(cardStyle.smallRadius());
         }
 
-        return applyCardStyle(
-            context, displayMetrics, isCardBackgroundDisplayed, isCardBorderDisplayed, isAmoledDarkMode, gradientDrawable, color);
+        return applyCardStyle(context, cardStyle, gradientDrawable, color);
     }
 
     /**
@@ -687,27 +673,24 @@ public class ThemeUtils {
      * according to user preferences.
      */
     @NonNull
-    private static Drawable applyCardStyle(@NonNull Context context, @NonNull DisplayMetrics displayMetrics,
-                                           boolean isCardBackgroundDisplayed, boolean isCardBorderDisplayed, boolean isAmoledDarkMode,
+    private static Drawable applyCardStyle(@NonNull Context context, @NonNull UiConfig.CardStyle cardStyle,
                                            @NonNull GradientDrawable drawable, @ColorInt Integer color) {
 
         if (color != null) {
             drawable.setColor(color);
-        } else if (isCardBackgroundDisplayed) {
-            drawable.setColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.BLACK));
+        } else if (cardStyle.isBackgroundDisplayed()) {
+            drawable.setColor(cardStyle.surfaceBackgroundColor());
         } else {
-            if (isNight(context.getResources()) && isAmoledDarkMode) {
-                drawable.setColor(Color.BLACK);
+            if (isNight(context.getResources()) && cardStyle.isAmoledDarkMode()) {
+                drawable.setColor(cardStyle.nightBackgroundcolor());
             } else {
-                drawable.setColor(MaterialColors.getColor(context, android.R.attr.colorBackground, Color.BLACK));
+                drawable.setColor(cardStyle.dayBackgroundColor());
             }
         }
 
-        if (isCardBorderDisplayed) {
+        if (cardStyle.isBorderDisplayed()) {
             drawable.setShape(GradientDrawable.RECTANGLE);
-            drawable.setStroke((int) dpToPx(2, displayMetrics), MaterialColors.getColor(
-                context, androidx.appcompat.R.attr.colorPrimary, Color.BLACK)
-            );
+            drawable.setStroke(cardStyle.strokeWidth(), cardStyle.strokeColor());
         }
 
         return drawable;
@@ -753,23 +736,22 @@ public class ThemeUtils {
      * Convenience method to create ripple drawable.
      */
     @NonNull
-    public static RippleDrawable rippleDrawable(@NonNull Context context, @NonNull DisplayMetrics displayMetrics, @ColorInt int color) {
+    public static RippleDrawable rippleDrawable(@NonNull ColorStateList rippleColorPrimary, @ColorInt int color, float largeRadius) {
         final GradientDrawable gradientDrawable = new GradientDrawable();
-        gradientDrawable.setCornerRadius((int) dpToPx(18, displayMetrics));
+        gradientDrawable.setCornerRadius((int) largeRadius);
         gradientDrawable.setColor(color);
 
-        return rippleDrawable(context, gradientDrawable);
+        return rippleDrawable(gradientDrawable, rippleColorPrimary);
     }
 
     /**
      * Convenience method to create ripple drawable.
      */
     @NonNull
-    public static RippleDrawable rippleDrawable(@NonNull Context context, @NonNull Drawable background) {
-        ColorStateList rippleColor = AppCompatResources.getColorStateList(context, R.color.ripple_color_primary);
-
-        return new RippleDrawable(rippleColor, background, null);
+    public static RippleDrawable rippleDrawable(@NonNull Drawable background, @NonNull ColorStateList rippleColorPrimary) {
+        return new RippleDrawable(rippleColorPrimary, background, null);
     }
+
 
     /**
      * Convenience method to create a pill-shaped ripple drawable using the default system ripple color.
@@ -894,16 +876,44 @@ public class ThemeUtils {
     }
 
     /**
-     * Applies the appropriate enter transition (Fade or Slide) when creating an activity.
-     * Should be called in onCreate() before super.onCreate().
+     * Applies the fade effect to both the open and the close transitions of an activity.
+     *
+     * <p>Does nothing if the fade transition is disabled (the default system transitions are then used),
+     * or below Android 14, where {@link Activity#overrideActivityTransition} is not available. Below Android 14,
+     * the fade is handled by {@link #startActivityWithFadeTransition} and {@link #finishActivityWithFadeTransition}.
+     * Should be called in onCreate() before super.onCreate().</p>
      *
      * @param activity         The {@link Activity} being created
-     * @param isFadeTransition {@code true} if the enter transition is a fade effect; a slide effect otherwise
+     * @param isFadeTransition {@code true} to apply the fade effect; otherwise nothing is applied
+     */
+    public static void setActivityFadeTransitions(@NonNull Activity activity, boolean isFadeTransition) {
+        if (!isFadeTransition || !SdkUtils.isAtLeastAndroid14()) {
+            return;
+        }
+
+        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, R.anim.fade_in, R.anim.fade_out);
+
+        activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, R.anim.fade_in, R.anim.fade_out);
+    }
+
+    /**
+     * Applies the fade effect to the open transition of an activity, for example when it is opened from the launcher.
+     *
+     * <p>Does nothing if the fade transition is disabled (the default system transition is then used).
+     * Uses {@link Activity#overrideActivityTransition} on Android 14+ and the deprecated
+     * {@code overridePendingTransition} below.</p>
+     *
+     * @param activity         The activity to apply the transition to
+     * @param isFadeTransition {@code true} to apply the fade effect; otherwise nothing is applied
      */
     @SuppressWarnings("deprecation")
     public static void setActivityEnterTransition(@NonNull Activity activity, boolean isFadeTransition) {
-        int enterAnim = isFadeTransition ? R.anim.fade_in : R.anim.activity_slide_from_right;
-        int exitAnim = isFadeTransition ? R.anim.fade_out : R.anim.activity_slide_to_left;
+        if (!isFadeTransition) {
+            return;
+        }
+
+        int enterAnim = R.anim.fade_in;
+        int exitAnim = R.anim.fade_out;
 
         if (SdkUtils.isAtLeastAndroid14()) {
             activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, enterAnim, exitAnim);
@@ -913,38 +923,55 @@ public class ThemeUtils {
     }
 
     /**
-     * Starts an activity with the appropriate transition (Fade or Slide).
+     * Starts an activity with the fade transition if enabled, or with the default system transition otherwise.
      *
-     * @param context          The calling {@link Activity} or fragment
+     * @param context          The calling {@link Activity} or fragment context
      * @param intent           The intent of the activity to start
-     * @param isFadeTransition {@code true} if the transition is a fade effect; a slide effect otherwise
+     * @param isFadeTransition {@code true} to start the activity with the fade effect; {@code false} to use the
+     *                         default system transition
      */
-    public static void startActivityWithTransition(@NonNull Context context, @NonNull Intent intent, boolean isFadeTransition) {
-        int enterAnim = isFadeTransition ? R.anim.fade_in : R.anim.activity_slide_from_right;
-        int exitAnim = isFadeTransition ? R.anim.fade_out : R.anim.activity_slide_to_left;
+    public static void startActivityWithFadeTransition(@NonNull Context context, @NonNull Intent intent, boolean isFadeTransition) {
+        ActivityOptionsCompat options = getFadeActivityOptions(context, isFadeTransition);
 
-        Bundle options = ActivityOptionsCompat.makeCustomAnimation(context, enterAnim, exitAnim).toBundle();
-
-        context.startActivity(intent, options);
+        if (options != null) {
+            context.startActivity(intent, options.toBundle());
+        } else {
+            context.startActivity(intent);
+        }
     }
 
     /**
-     * Finishes an activity with the appropriate return transition (Fade or Slide).
+     * Returns the activity options that apply the fade effect to an activity launch.
+     *
+     * @param context          The context used to create the activity options
+     * @param isFadeTransition Whether the fade transition is enabled
+     * @return The activity options with the fade effect, or {@code null} if the fade transition is disabled
+     * (the default system transition is then used)
+     */
+    @Nullable
+    public static ActivityOptionsCompat getFadeActivityOptions(@NonNull Context context, boolean isFadeTransition) {
+        if (isFadeTransition) {
+            return ActivityOptionsCompat.makeCustomAnimation(context, R.anim.fade_in, R.anim.fade_out);
+        }
+
+        return null;
+    }
+
+    /**
+     * Finishes an activity with the fade return transition if enabled, or with the default system transition otherwise.
      *
      * @param activity         The {@link Activity} to finish
-     * @param isFadeTransition {@code true} if the transition is a fade effect; a slide effect otherwise
+     * @param isFadeTransition {@code true} to finish the activity with the fade effect; {@code false} to use the
+     *                         default system transition
      */
     @SuppressWarnings("deprecation")
-    public static void finishActivityWithTransition(@NonNull Activity activity, boolean isFadeTransition) {
-        activity.finish();
+    public static void finishActivityWithFadeTransition(@NonNull Activity activity, boolean isFadeTransition) {
+        if (isFadeTransition) {
+            activity.finish();
 
-        int enterAnim = isFadeTransition ? R.anim.fade_in : R.anim.activity_slide_from_left;
-        int exitAnim = isFadeTransition ? R.anim.fade_out : R.anim.activity_slide_to_right;
-
-        if (SdkUtils.isAtLeastAndroid14()) {
-            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, enterAnim, exitAnim);
+            activity.overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
         } else {
-            activity.overridePendingTransition(enterAnim, exitAnim);
+            activity.finish();
         }
     }
 

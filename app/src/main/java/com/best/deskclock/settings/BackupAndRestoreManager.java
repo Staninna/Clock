@@ -10,12 +10,11 @@ import static com.best.deskclock.data.CustomRingtoneDAO.RINGTONE_IDS;
 import static com.best.deskclock.data.CustomRingtoneDAO.RINGTONE_TITLE;
 import static com.best.deskclock.data.CustomRingtoneDAO.RINGTONE_URI;
 import static com.best.deskclock.data.SettingsDAO.KEY_SELECTED_ALARM_RINGTONE_URI;
-import static com.best.deskclock.data.TimerDAO.STATE;
-import static com.best.deskclock.data.TimerDAO.TIMER_IDS;
-import static com.best.deskclock.data.TimerDAO.TIMER_RINGTONE;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_ALARM_BACKGROUND_IMAGE;
+import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_ALARM_FEATURES_TO_DISPLAY;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_BLUR_INTENSITY;
 import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_MATH_HARDNESS_LEVEL;
+import static com.best.deskclock.settings.PreferencesDefaultValues.DEFAULT_TIMER_FEATURES_TO_DISPLAY;
 import static com.best.deskclock.settings.PreferencesKeys.*;
 
 import android.annotation.SuppressLint;
@@ -26,7 +25,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.media.AudioManager;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.text.TextUtils;
@@ -43,6 +41,7 @@ import com.best.deskclock.provider.Alarm;
 import com.best.deskclock.provider.AlarmInstance;
 import com.best.deskclock.provider.ClockContract;
 import com.best.deskclock.utils.AlarmUtils;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.Utils;
@@ -66,6 +65,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -90,8 +90,11 @@ public class BackupAndRestoreManager {
         Map<String, String> strings = new HashMap<>();
         Map<String, Integer> ints = new HashMap<>();
         Map<String, Long> longs = new HashMap<>();
-        Set<String> timerIds = prefs.getStringSet(TIMER_IDS, Collections.emptySet());
         Set<String> visibleTabs = SettingsDAO.getVisibleTabs(prefs);
+        Set<String> alarmFeatures = prefs.getStringSet(KEY_ALARM_FEATURES_TO_DISPLAY, DEFAULT_ALARM_FEATURES_TO_DISPLAY);
+        Set<String> timerFeatures = prefs.getStringSet(KEY_TIMER_FEATURES_TO_DISPLAY, DEFAULT_TIMER_FEATURES_TO_DISPLAY);
+        Set<String> timerIds = prefs.getStringSet(TIMER_IDS, Collections.emptySet());
+        Set<String> timerCategoryIds = prefs.getStringSet(TIMER_CATEGORY_IDS, Collections.emptySet());
 
         for (Map.Entry<String, ?> entry : settings.entrySet()) {
             if (entry.getKey() != null) {
@@ -176,29 +179,29 @@ public class BackupAndRestoreManager {
         // Convert the Map of visible tabs to a JSONArray
         jsonObject.put("Visible tabs", new JSONArray(visibleTabs));
 
+        // Convert the Map of alarm features to display in the editing panel to a JSONArray
+        jsonObject.put("Alarm features", new JSONArray(alarmFeatures));
+
+        // Convert the Map of timer features to display in the editing panel to a JSONArray
+        jsonObject.put("Timer features", new JSONArray(timerFeatures));
+
         // Convert the Map of timers IDs to a JSONArray
         jsonObject.put("Timers IDs", new JSONArray(timerIds));
+
+        // Convert the Map of timers category IDs to a JSONArray
+        jsonObject.put("Timers category IDs", new JSONArray(timerCategoryIds));
 
         // Convert the alarms to a JSONArray
         JSONArray alarmsArray = new JSONArray();
         JSONArray alarmsWithDateArray = new JSONArray();
         JSONArray categoriesArray = new JSONArray();
+        LinkedHashMap<Long, String> categories = Alarm.getCategories(context.getContentResolver());
 
-        try (Cursor cursor = context.getContentResolver().query(
-            ClockContract.CategoryColumns.CONTENT_URI,
-            new String[]{ClockContract.CategoryColumns._ID, ClockContract.CategoryColumns.NAME},
-            null, null, ClockContract.CategoryColumns.SORT_ORDER + " ASC"
-        )) {
-            if (cursor != null && cursor.moveToFirst()) {
-                int idIndex = cursor.getColumnIndexOrThrow(ClockContract.CategoryColumns._ID);
-                int nameIndex = cursor.getColumnIndexOrThrow(ClockContract.CategoryColumns.NAME);
-                do {
-                    JSONObject categoryObject = new JSONObject();
-                    categoryObject.put("id", cursor.getLong(idIndex));
-                    categoryObject.put("name", cursor.getString(nameIndex));
-                    categoriesArray.put(categoryObject);
-                } while (cursor.moveToNext());
-            }
+        for (Map.Entry<Long, String> entry : categories.entrySet()) {
+            JSONObject categoryObject = new JSONObject();
+            categoryObject.put("id", entry.getKey());
+            categoryObject.put("name", entry.getValue());
+            categoriesArray.put(categoryObject);
         }
 
         jsonObject.put("Alarm categories", categoriesArray);
@@ -243,7 +246,7 @@ public class BackupAndRestoreManager {
                     categoryIdsArray.put(id);
                 }
             } else {
-                categoryIdsArray.put(Alarm.DEFAULT_CATEGORY_ID);
+                categoryIdsArray.put(CategoryUtils.DEFAULT_CATEGORY_ID);
             }
             alarmObject.put("categoryIds", categoryIdsArray);
 
@@ -358,9 +361,9 @@ public class BackupAndRestoreManager {
             if (isRingtoneKey(key)) {
                 if (!isRingtoneAvailable(context, value)) {
                     if (KEY_TIMER_RINGTONE.equals(key) || key.startsWith(TIMER_RINGTONE)) {
-                        editor.putString(key, RingtoneUtils.getResourceUri(context, R.raw.timer_expire).toString());
+                        editor.putString(key, RingtoneUtils.getResourceUri(context, R.raw.default_app_ringtone).toString());
                     } else if (KEY_DEFAULT_ALARM_RINGTONE.equals(key)) {
-                        editor.putString(key, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString());
+                        editor.putString(key, RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI.toString());
                     }
                 } else {
                     editor.putString(key, value);
@@ -393,6 +396,24 @@ public class BackupAndRestoreManager {
             editor.putStringSet(KEY_VISIBLE_TABS, visibleTabs);
         }
 
+        if (jsonObject.has("Alarm features")) {
+            JSONArray alarmFeaturesArray = jsonObject.getJSONArray("Alarm features");
+            Set<String> alarmFeatures = new HashSet<>();
+            for (int i = 0; i < alarmFeaturesArray.length(); i++) {
+                alarmFeatures.add(alarmFeaturesArray.getString(i));
+            }
+            editor.putStringSet(KEY_ALARM_FEATURES_TO_DISPLAY, alarmFeatures);
+        }
+
+        if (jsonObject.has("Timer features")) {
+            JSONArray timerFeaturesArray = jsonObject.getJSONArray("Timer features");
+            Set<String> timerFeatures = new HashSet<>();
+            for (int i = 0; i < timerFeaturesArray.length(); i++) {
+                timerFeatures.add(timerFeaturesArray.getString(i));
+            }
+            editor.putStringSet(KEY_TIMER_FEATURES_TO_DISPLAY, timerFeatures);
+        }
+
         if (jsonObject.has("Timers IDs")) {
             JSONArray timerIdsArray = jsonObject.getJSONArray("Timers IDs");
             Set<String> timerIds = new HashSet<>();
@@ -402,7 +423,36 @@ public class BackupAndRestoreManager {
             editor.putStringSet(TIMER_IDS, timerIds);
         }
 
-        editor.commit();
+        if (jsonObject.has("Timers category IDs")) {
+            JSONArray timerCategoryIdsArray = jsonObject.getJSONArray("Timers category IDs");
+            Set<String> timerCategoryIds = new HashSet<>();
+            long maxCategoryId = CategoryUtils.DEFAULT_CATEGORY_ID;
+
+            for (int i = 0; i < timerCategoryIdsArray.length(); i++) {
+                String idStr = timerCategoryIdsArray.getString(i);
+                timerCategoryIds.add(idStr);
+                try {
+                    long id = Long.parseLong(idStr);
+                    if (id > maxCategoryId) {
+                        maxCategoryId = id;
+                    }
+                } catch (NumberFormatException ignored) {}
+            }
+
+            if (timerCategoryIds.isEmpty()) {
+                editor.remove(TIMER_CATEGORY_IDS);
+            } else {
+                editor.putStringSet(TIMER_CATEGORY_IDS, timerCategoryIds);
+
+                // Ensure the auto-increment counter never collides with an imported ID
+                long currentNextId = longs.optLong(NEXT_TIMER_CATEGORY_ID, 1L);
+                if (currentNextId <= maxCategoryId) {
+                    editor.putLong(NEXT_TIMER_CATEGORY_ID, maxCategoryId + 1L);
+                }
+            }
+        } else {
+            editor.remove(TIMER_CATEGORY_IDS);
+        }
 
         final ContentResolver contentResolver = context.getContentResolver();
         // Clear the alarm list before restoring to avoid adding duplicates
@@ -412,48 +462,63 @@ public class BackupAndRestoreManager {
             Alarm.deleteAlarm(contentResolver, alarm.id);
         }
 
+        // Delete all custom categories, preserving the default category.
+        LinkedHashMap<Long, String> existingCategories = Alarm.getCategories(contentResolver);
+        for (long categoryId : existingCategories.keySet()) {
+            if (categoryId != CategoryUtils.DEFAULT_CATEGORY_ID) {
+                Alarm.deleteCategory(contentResolver, categoryId);
+            }
+        }
+
+        // Map original category IDs to newly created category IDs.
+        // Custom category IDs may change during restoration because the database
+        // automatically assigns new IDs when categories are inserted.
         Map<Long, Long> categoryIdMapping = new HashMap<>();
-        categoryIdMapping.put(Alarm.DEFAULT_CATEGORY_ID, Alarm.DEFAULT_CATEGORY_ID);
+        categoryIdMapping.put(CategoryUtils.DEFAULT_CATEGORY_ID, CategoryUtils.DEFAULT_CATEGORY_ID);
+
+        // Retrieve the default category ID saved in the backup.
+        // It must be remapped because its original ID may change when the category is recreated in the database.
+        String defaultCategoryId = strings.optString(KEY_DEFAULT_ALARM_CATEGORY, String.valueOf(CategoryUtils.DEFAULT_CATEGORY_ID));
+        long previousDefaultCategoryId = Long.parseLong(defaultCategoryId);
 
         if (jsonObject.has("Alarm categories")) {
             JSONArray categoriesArray = jsonObject.getJSONArray("Alarm categories");
+
             for (int i = 0; i < categoriesArray.length(); i++) {
                 JSONObject catObj = categoriesArray.getJSONObject(i);
+
                 long oldId = catObj.optLong("id", -1);
                 String name = catObj.optString("name", "");
 
-                if (oldId != -1 && !TextUtils.isEmpty(name)) {
-                    long newId = -1;
+                if (oldId == -1
+                    || oldId == CategoryUtils.DEFAULT_CATEGORY_ID
+                    || TextUtils.isEmpty(name)) {
+                    continue;
+                }
 
-                    // Check if a category with this name already exists.
-                    try (Cursor cursor = contentResolver.query(
-                        ClockContract.CategoryColumns.CONTENT_URI,
-                        new String[]{ClockContract.CategoryColumns._ID},
-                        ClockContract.CategoryColumns.NAME + "=?",
-                        new String[]{name}, null
-                    )) {
-                        if (cursor != null && cursor.moveToFirst()) {
-                            // If it exists, retrieve its current ID.
-                            newId = cursor.getLong(0);
-                        }
-                    }
+                ContentValues values = new ContentValues();
+                values.put(ClockContract.CategoryColumns.NAME, name);
 
-                    // If it does not exist, create it.
-                    if (newId == -1) {
-                        ContentValues values = new ContentValues();
-                        values.put(ClockContract.CategoryColumns.NAME, name);
-                        Uri newUri = contentResolver.insert(ClockContract.CategoryColumns.CONTENT_URI, values);
-                        if (newUri != null) {
-                            newId = ContentUris.parseId(newUri);
-                        }
-                    }
+                Uri newUri = contentResolver.insert(ClockContract.CategoryColumns.CONTENT_URI, values);
 
-                    if (newId != -1) {
-                        categoryIdMapping.put(oldId, newId);
-                    }
+                if (newUri != null) {
+                    long newId = ContentUris.parseId(newUri);
+                    categoryIdMapping.put(oldId, newId);
                 }
             }
         }
+
+        // Restore the default category selection using its new database ID.
+        // Otherwise, AlarmFragment could reference a non-existent category ID,
+        // resulting in no selected category tab and an empty alarm list.
+        Long restoredDefaultCategoryId = categoryIdMapping.get(previousDefaultCategoryId);
+
+        editor.putString(KEY_DEFAULT_ALARM_CATEGORY, String.valueOf(restoredDefaultCategoryId != null
+            ? restoredDefaultCategoryId
+            : CategoryUtils.DEFAULT_CATEGORY_ID)
+        );
+
+        editor.commit();
 
         if (jsonObject.has("Alarms")) {
             JSONArray alarmsArray = jsonObject.getJSONArray("Alarms");
@@ -497,7 +562,7 @@ public class BackupAndRestoreManager {
         int daysOfWeek = alarmObject.optInt("daysOfWeek", 0);
         String label = alarmObject.optString("label", "");
         boolean syncAlarmByLabel = alarmObject.optBoolean("syncByLabel", false);
-        String alert = alarmObject.optString("alert", RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString());
+        String alert = alarmObject.optString("alert", RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI.toString());
         boolean deleteAfterUse = alarmObject.optBoolean("deleteAfterUse", SettingsDAO.isOccasionalAlarmDeletedByDefault(prefs));
         int autoSilenceDuration = alarmObject.optInt("autoSilenceDuration", SettingsDAO.getAlarmTimeout(prefs));
         int snoozeDuration = alarmObject.optInt("snoozeDuration", SettingsDAO.getSnoozeLength(prefs));
@@ -513,7 +578,7 @@ public class BackupAndRestoreManager {
         String mathHardnessLevel = alarmObject.optString("mathHardnessLevel", DEFAULT_MATH_HARDNESS_LEVEL);
         boolean lock = alarmObject.optBoolean("lock", false);
         String timeZone = alarmObject.optString("timeZone", "");
-        long[] categoryIds = new long[]{Alarm.DEFAULT_CATEGORY_ID};
+        long[] categoryIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
         JSONArray catIdsArray = alarmObject.optJSONArray("categoryIds");
         String taskName = alarmObject.optString("taskName", "");
         String taskUrl = alarmObject.optString("taskUrl", "");
@@ -525,13 +590,9 @@ public class BackupAndRestoreManager {
             List<Long> mappedIds = new ArrayList<>();
 
             for (int i = 0; i < catIdsArray.length(); i++) {
-                long oldId = catIdsArray.optLong(i, Alarm.DEFAULT_CATEGORY_ID);
+                long oldId = catIdsArray.optLong(i, CategoryUtils.DEFAULT_CATEGORY_ID);
 
-                if (categoryIdMapping.containsKey(oldId)) {
-                    mappedIds.add(categoryIdMapping.get(oldId));
-                } else {
-                    mappedIds.add(Alarm.DEFAULT_CATEGORY_ID);
-                }
+                mappedIds.add(categoryIdMapping.getOrDefault(oldId, CategoryUtils.DEFAULT_CATEGORY_ID));
             }
 
             if (!mappedIds.isEmpty()) {
@@ -564,7 +625,7 @@ public class BackupAndRestoreManager {
         } else if (com.best.deskclock.fork.spotify.SpotifyUtils.fromAlarmUri(Uri.parse(alert)) != null) { // fork: Spotify needs no file, so it can always be restored
             alarmRingtone = alert; // fork: keep the Spotify source
         } else {
-            alarmRingtone = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString();
+            alarmRingtone = RingtoneUtils.DEFAULT_ALARM_RINGTONE_URI.toString();
         }
 
         Alarm restoredAlarm;

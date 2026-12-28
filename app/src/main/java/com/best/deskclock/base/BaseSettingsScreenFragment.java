@@ -25,11 +25,11 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.text.InputType;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
@@ -38,8 +38,6 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -48,8 +46,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.SearchView;
-import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.MenuProvider;
@@ -93,7 +91,7 @@ import com.best.deskclock.utils.DeviceUtils;
 import com.best.deskclock.utils.FileUtils;
 import com.best.deskclock.utils.InsetsUtils;
 import com.best.deskclock.utils.NotificationUtils;
-import com.best.deskclock.utils.SdkUtils;
+import com.best.deskclock.utils.SearchUtils;
 import com.best.deskclock.utils.ThemeUtils;
 import com.best.deskclock.utils.Utils;
 import com.google.android.material.appbar.AppBarLayout;
@@ -101,7 +99,6 @@ import com.google.android.material.color.MaterialColors;
 
 import java.text.Collator;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -147,12 +144,14 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
     private SharedPreferences mPrefs;
     private DataModel mDataModel;
     private UiDataModel mUiDataModel;
+    private String mLanguageCode;
     private Locale mLocale;
     private UiConfig.CardStyle mCardStyleConfig;
     private DisplayMetrics mDisplayMetrics;
     private Typeface mGeneralTypeface;
     private Typeface mGeneralBoldTypeface;
     private boolean mIsVibrationEnabled;
+    private boolean mIsFadeTransitionEnabled;
     private int mAccentStyle;
 
     private RecyclerView mRecyclerView;
@@ -187,19 +186,20 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (SdkUtils.isAtLeastAndroid7()) {
-            getPreferenceManager().setStorageDeviceProtected();
-        }
 
+        getPreferenceManager().setStorageDeviceProtected();
+
+        mPrefs = getDefaultSharedPreferences(requireContext());
         mDataModel = DataModel.getDataModel();
         mUiDataModel = UiDataModel.getUiDataModel();
+        mLanguageCode = SettingsDAO.getLanguageCode(mPrefs);
         mLocale = Utils.getLocaleFromContext(requireContext());
-        mPrefs = getDefaultSharedPreferences(requireContext());
         mDisplayMetrics = getResources().getDisplayMetrics();
         String fontPath = SettingsDAO.getGeneralFont(mPrefs);
         mGeneralTypeface = ThemeUtils.loadFont(fontPath);
         mGeneralBoldTypeface = ThemeUtils.boldTypeface(fontPath);
         mIsVibrationEnabled = SettingsDAO.isVibrationsEnabled(mPrefs);
+        mIsFadeTransitionEnabled = SettingsDAO.isFadeTransitionEnabled(mPrefs);
 
         mAccentStyle = ThemeUtils.getAccentStyle(requireContext(),
             SettingsDAO.isAutoNightAccentColorEnabled(mPrefs),
@@ -209,7 +209,15 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
         mCardStyleConfig = new UiConfig.CardStyle(
             SettingsDAO.isCardBackgroundDisplayed(mPrefs),
             SettingsDAO.isCardBorderDisplayed(mPrefs),
-            SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE)
+            SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE),
+            dpToPx(4, mDisplayMetrics),
+            dpToPx(18, mDisplayMetrics),
+            MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorSurface, Color.BLACK),
+            MaterialColors.getColor(requireContext(), android.R.attr.colorBackground, Color.BLACK),
+            Color.BLACK,
+            ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.ripple_color_primary)),
+            (int) dpToPx(2, mDisplayMetrics),
+            MaterialColors.getColor(requireContext(), androidx.appcompat.R.attr.colorPrimary, Color.BLACK)
         );
 
         mToolbarPreviewIcon = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_preview);
@@ -220,13 +228,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
             );
         }
 
-        mToolbarSearchIcon = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_search);
-        if (mToolbarSearchIcon != null) {
-            DrawableCompat.setTint(
-                mToolbarSearchIcon,
-                MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
-            );
-        }
+        mToolbarSearchIcon = SearchUtils.createToolbarSearchIcon(requireContext());
 
         // To manually manage insets
         WindowCompat.setDecorFitsSystemWindows(requireActivity().getWindow(), false);
@@ -321,9 +323,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
                 menu.clear();
 
                 if (shouldShowSearchMenu()) {
-                    MenuItem searchItem = menu.add(0, R.id.menu_settings_search, 0, android.R.string.search_go)
-                        .setIcon(mToolbarSearchIcon)
-                        .setShowAsActionFlags(MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW | MenuItem.SHOW_AS_ACTION_ALWAYS);
+                    MenuItem searchItem = menu.add(0, R.id.menu_settings_search, 0, android.R.string.search_go);
 
                     configureSearchBar(searchItem);
                 }
@@ -462,18 +462,14 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
     protected RecyclerView.Adapter<?> onCreateAdapter(@NonNull PreferenceScreen preferenceScreen) {
         final Context context = preferenceScreen.getContext();
 
-        final Drawable.ConstantState bgSingle = ThemeUtils.rippleDrawable(context,
-            ThemeUtils.expressiveCardBackground(context, mDisplayMetrics, mCardStyleConfig.isBackgroundDisplayed(),
-                mCardStyleConfig.isBorderDisplayed(), mCardStyleConfig.isAmoledDarkMode(), 0, 1)).getConstantState();
-        final Drawable.ConstantState bgTop = ThemeUtils.rippleDrawable(context,
-            ThemeUtils.expressiveCardBackground(context, mDisplayMetrics, mCardStyleConfig.isBackgroundDisplayed(),
-                mCardStyleConfig.isBorderDisplayed(), mCardStyleConfig.isAmoledDarkMode(), 0, 3)).getConstantState();
-        final Drawable.ConstantState bgMiddle = ThemeUtils.rippleDrawable(context,
-            ThemeUtils.expressiveCardBackground(context, mDisplayMetrics, mCardStyleConfig.isBackgroundDisplayed(),
-                mCardStyleConfig.isBorderDisplayed(), mCardStyleConfig.isAmoledDarkMode(), 1, 3)).getConstantState();
-        final Drawable.ConstantState bgBottom = ThemeUtils.rippleDrawable(context,
-            ThemeUtils.expressiveCardBackground(context, mDisplayMetrics, mCardStyleConfig.isBackgroundDisplayed(),
-                mCardStyleConfig.isBorderDisplayed(), mCardStyleConfig.isAmoledDarkMode(), 2, 3)).getConstantState();
+        final Drawable.ConstantState bgSingle = ThemeUtils.rippleDrawable(
+            ThemeUtils.expressiveCardBackground(context, mCardStyleConfig, 0, 1), mCardStyleConfig.rippleColorPrimary()).getConstantState();
+        final Drawable.ConstantState bgTop = ThemeUtils.rippleDrawable(
+            ThemeUtils.expressiveCardBackground(context, mCardStyleConfig, 0, 3), mCardStyleConfig.rippleColorPrimary()).getConstantState();
+        final Drawable.ConstantState bgMiddle = ThemeUtils.rippleDrawable(
+            ThemeUtils.expressiveCardBackground(context, mCardStyleConfig, 1, 3), mCardStyleConfig.rippleColorPrimary()).getConstantState();
+        final Drawable.ConstantState bgBottom = ThemeUtils.rippleDrawable(
+            ThemeUtils.expressiveCardBackground(context, mCardStyleConfig, 2, 3), mCardStyleConfig.rippleColorPrimary()).getConstantState();
 
         return new PreferenceGroupAdapter(preferenceScreen) {
             @Override
@@ -642,40 +638,16 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
     private void configureSearchBar(@NonNull MenuItem searchItem) {
         mSearchMenuItem = searchItem;
 
-        final SearchView searchView = new SearchView(requireContext());
+        final SearchView searchView = SearchUtils.createSearchView(
+            requireContext(), android.R.string.search_go, mGeneralTypeface, mDisplayMetrics
+        );
         searchView.setId(R.id.menu_settings_search);
+
         mSearchView = searchView;
 
-        searchView.setLayoutParams(new Toolbar.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        searchView.setQueryHint(getString(android.R.string.search_go));
-        searchView.setIconifiedByDefault(false);
-        searchView.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        searchView.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        searchView.setBackground(ThemeUtils.pillBackgroundFromAttr(
-            requireContext(), getResources().getDisplayMetrics(), com.google.android.material.R.attr.colorSecondaryContainer)
-        );
-
-        // Apply custom font to the search text and remove the "Autofill" menu
         TextView searchText = searchView.findViewById(androidx.appcompat.R.id.search_src_text);
-        if (searchText != null) {
-            searchText.setTypeface(mGeneralTypeface);
 
-            ThemeUtils.disableAutofill(searchText);
-        }
-
-        // Use a rounded icon for the search icon
-        ImageView searchIcon = searchView.findViewById(androidx.appcompat.R.id.search_mag_icon);
-        if (searchIcon != null) {
-            searchIcon.setImageResource(R.drawable.ic_search);
-        }
-
-        // Hide the bottom bar of the search field
-        View searchPlate = searchView.findViewById(androidx.appcompat.R.id.search_plate);
-        if (searchPlate != null) {
-            searchPlate.setBackground(null);
-        }
-
-        searchItem.setActionView(searchView);
+        SearchUtils.setupSearchMenuItem(searchItem, mToolbarSearchIcon, searchView);
 
         MenuItem.OnActionExpandListener expandListener = new MenuItem.OnActionExpandListener() {
             @Override
@@ -1069,7 +1041,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
 
         if (ThemeUtils.areSystemAnimationsDisabled(requireContext())) {
             fragmentTransaction.setTransition(FragmentTransaction.TRANSIT_NONE);
-        } else if (SettingsDAO.isFadeTransitionsEnabled(mPrefs)) {
+        } else if (mIsFadeTransitionEnabled) {
             fragmentTransaction.setCustomAnimations(
                 R.anim.fade_in, R.anim.fade_out,
                 R.anim.fade_in, R.anim.fade_out);
@@ -1104,7 +1076,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
 
         if (fontPath == null) {
             mKeepSearchOpenOnPause = true;
-            FileUtils.selectFile(launcher, isFontFile);
+            FileUtils.selectFile(requireContext(), launcher, isFontFile, mIsFadeTransitionEnabled);
         } else {
             mPendingFilePrefKey = prefKey;
             mPendingFilePath = fontPath;
@@ -1125,7 +1097,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
                 (d, w) -> {
                     mPendingFilePrefKey = null;
                     mKeepSearchOpenOnPause = true;
-                    FileUtils.selectFile(launcher, isFontFile);
+                    FileUtils.selectFile(requireContext(), launcher, isFontFile, mIsFadeTransitionEnabled);
                 },
                 null,
                 null,
@@ -1155,7 +1127,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
                         toastFont = getGeneralTypeface();
                     }
 
-                    FileUtils.deleteCustomFile(appContext, style, toastFont, fontPath, isFontFile);
+                    FileUtils.deleteCustomFile(appContext, style, toastFont, mLanguageCode, fontPath, isFontFile);
                 },
                 (alertDialog -> alertDialog.setOnDismissListener(d -> {
                     mPendingFilePrefKey = null;
@@ -1278,7 +1250,7 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
             final Collator collator = Collator.getInstance();
             collator.setStrength(Collator.PRIMARY);
 
-            Collections.sort(entryValuePairs, (pair1, pair2) ->
+            entryValuePairs.sort((pair1, pair2) ->
                 collator.compare(pair1.entry().toString(), pair2.entry().toString()));
 
             CharSequence[] sortedEntries = new CharSequence[entries.length];
@@ -1294,6 +1266,14 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
         }
     }
 
+    protected final SharedPreferences getPrefs() {
+        return mPrefs;
+    }
+
+    protected final String getLanguageCode() {
+        return mLanguageCode;
+    }
+
     protected final DataModel getDataModel() {
         return mDataModel;
     }
@@ -1302,16 +1282,16 @@ public abstract class BaseSettingsScreenFragment extends PreferenceFragmentCompa
         return mUiDataModel;
     }
 
-    protected final SharedPreferences getPrefs() {
-        return mPrefs;
-    }
-
     protected final Typeface getGeneralTypeface() {
         return mGeneralTypeface;
     }
 
     protected final boolean isVibrationsEnabled() {
         return mIsVibrationEnabled;
+    }
+
+    protected final boolean isFadeTransitionEnabled() {
+        return mIsFadeTransitionEnabled;
     }
 
     protected final int getAccentStyle() {

@@ -23,7 +23,6 @@ import androidx.annotation.LayoutRes;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.view.HapticFeedbackConstantsCompat;
 import androidx.core.widget.NestedScrollView;
 
@@ -94,11 +93,6 @@ public final class AlarmMathRows {
 
         final View countRow = inflateRow(panel, R.layout.fork_alarm_edit_math_count, font);
         panel.addView(countRow, panel.indexOfChild(hardnessRow) + 1);
-
-        putBelow(switchRow, binding.missedAlarmRepeatLimitLayout);
-        putBelow(hardnessRow, switchRow);
-        putBelow(countRow, hardnessRow);
-        putBelow(binding.crescendoDurationLayout, countRow);
     }
 
     @NonNull
@@ -106,12 +100,6 @@ public final class AlarmMathRows {
         final View row = LayoutInflater.from(panel.getContext()).inflate(layout, panel, false);
         ThemeUtils.applyFontToTextViews(row, font);
         return row;
-    }
-
-    private static void putBelow(@NonNull View row, @NonNull View rowAbove) {
-        final ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) row.getLayoutParams();
-        params.topToBottom = rowAbove.getId();
-        row.setLayoutParams(params);
     }
 
     /**

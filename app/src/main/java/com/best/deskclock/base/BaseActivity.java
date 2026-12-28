@@ -2,22 +2,26 @@
 
 package com.best.deskclock.base;
 
+import static androidx.core.util.TypedValueCompat.dpToPx;
 import static com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences;
 import static com.best.deskclock.settings.PreferencesDefaultValues.*;
 import static com.best.deskclock.settings.PreferencesKeys.*;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 
 import com.best.deskclock.DeskClock;
@@ -76,6 +80,7 @@ public class BaseActivity extends AppCompatActivity {
     private String mGeneralFontPath;
     private Typeface mGeneralTypeface;
     private Typeface mGeneralBoldTypeface;
+    private String mLanguageCode;
     private Locale mLocale;
     private boolean mIsTablet;
     private boolean mIsPortrait;
@@ -85,28 +90,23 @@ public class BaseActivity extends AppCompatActivity {
     private boolean mIsCardBackgroundDisplayed;
     private boolean mIsCardBorderDisplayed;
     private boolean mIsAmoled;
+    private boolean mIsFadeTransitionEnabled;
+    private float mSmallRadius;
+    private float mLargeRadius;
+    private int mStrokeWidth;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        mDataModel = DataModel.getDataModel();
-        mUiDataModel = UiDataModel.getUiDataModel();
         mPrefs = getDefaultSharedPreferences(Utils.getSafeStorageContext(this));
-        mDisplayMetrics = getResources().getDisplayMetrics();
-        mGeneralFontPath = SettingsDAO.getGeneralFont(mPrefs);
-        mLocale = Utils.getLocaleFromContext(this);
-        mIsTablet = ThemeUtils.isTablet();
-        mIsPortrait = ThemeUtils.isPortrait();
-        mIsLandscape = ThemeUtils.isLandscape();
-        mIsRtl = ThemeUtils.isRTL(this);
+        mIsFadeTransitionEnabled = SettingsDAO.isFadeTransitionEnabled(mPrefs);
         mIsNight = ThemeUtils.isNight(getResources());
-        mIsCardBackgroundDisplayed = SettingsDAO.isCardBackgroundDisplayed(mPrefs);
-        mIsCardBorderDisplayed = SettingsDAO.isCardBorderDisplayed(mPrefs);
-        mIsAmoled = SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE);
 
-        ThemeUtils.setActivityEnterTransition(this, SettingsDAO.isFadeTransitionsEnabled(mPrefs));
+        ThemeUtils.setActivityFadeTransitions(this, mIsFadeTransitionEnabled);
 
         applyThemeAndAccentColor();
         com.best.deskclock.fork.theme.ForkExpressive.applyTheme(this); // fork: Material 3 Expressive styles over upstream's theme
+
+        syncAppLanguage();
 
         // To manually manage insets
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -116,6 +116,36 @@ public class BaseActivity extends AppCompatActivity {
 
         super.onCreate(savedInstanceState);
 
+        mDataModel = DataModel.getDataModel();
+        mUiDataModel = UiDataModel.getUiDataModel();
+        mDisplayMetrics = getResources().getDisplayMetrics();
+        mGeneralFontPath = SettingsDAO.getGeneralFont(mPrefs);
+        mLanguageCode = SettingsDAO.getLanguageCode(mPrefs);
+        mLocale = Utils.getLocaleFromContext(this);
+        mIsTablet = ThemeUtils.isTablet();
+        mIsPortrait = ThemeUtils.isPortrait();
+        mIsLandscape = ThemeUtils.isLandscape();
+        mIsRtl = ThemeUtils.isRTL(this);
+        mIsCardBackgroundDisplayed = SettingsDAO.isCardBackgroundDisplayed(mPrefs);
+        mIsCardBorderDisplayed = SettingsDAO.isCardBorderDisplayed(mPrefs);
+        mIsAmoled = SettingsDAO.getDarkMode(mPrefs).equals(AMOLED_DARK_MODE);
+        mSmallRadius = dpToPx(4, mDisplayMetrics);
+        mLargeRadius = dpToPx(18, mDisplayMetrics);
+        mStrokeWidth = (int) dpToPx(2, mDisplayMetrics);
+
+        if (mIsFadeTransitionEnabled && !SdkUtils.isAtLeastAndroid12_v2()) {
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
+                        getSupportFragmentManager().popBackStack();
+                    } else {
+                        ThemeUtils.finishActivityWithFadeTransition(BaseActivity.this, true);
+                    }
+                }
+            });
+        }
+
         registerThemeListener();
     }
 
@@ -124,6 +154,16 @@ public class BaseActivity extends AppCompatActivity {
         unregisterThemeListener();
 
         super.onDestroy();
+    }
+
+    private void syncAppLanguage() {
+        final String languageCode = SettingsDAO.getLanguageCode(mPrefs);
+
+        final String expectedLanguage = DEFAULT_SYSTEM_LANGUAGE_CODE.equals(languageCode) ? "" : languageCode;
+
+        if (!AppCompatDelegate.getApplicationLocales().toLanguageTags().equals(expectedLanguage)) {
+            Utils.applyAppLanguage(languageCode, false);
+        }
     }
 
     /**
@@ -324,7 +364,7 @@ public class BaseActivity extends AppCompatActivity {
             case KEY_CARD_BACKGROUND -> SettingsDAO.isCardBackgroundDisplayed(mPrefs);
             case KEY_CARD_BORDER -> SettingsDAO.isCardBorderDisplayed(mPrefs);
             case KEY_VIBRATIONS -> SettingsDAO.isVibrationsEnabled(mPrefs);
-            case KEY_FADE_TRANSITIONS -> SettingsDAO.isFadeTransitionsEnabled(mPrefs);
+            case KEY_FADE_TRANSITIONS -> SettingsDAO.isFadeTransitionEnabled(mPrefs);
             default -> null;
         };
     }
@@ -343,6 +383,10 @@ public class BaseActivity extends AppCompatActivity {
 
     protected final DisplayMetrics getDisplayMetrics() {
         return mDisplayMetrics;
+    }
+
+    protected final String getLanguageCode() {
+        return mLanguageCode;
     }
 
     protected final Locale getLocale() {
@@ -398,6 +442,10 @@ public class BaseActivity extends AppCompatActivity {
         return mIsNight;
     }
 
+    protected final boolean isFadeTransitionEnabled() {
+        return mIsFadeTransitionEnabled;
+    }
+
     protected String getActiveAccentColor() {
         return ThemeUtils.getActiveAccentColor(
             this,
@@ -432,7 +480,15 @@ public class BaseActivity extends AppCompatActivity {
         return new UiConfig.CardStyle(
             mIsCardBackgroundDisplayed,
             mIsCardBorderDisplayed,
-            mIsAmoled
+            mIsAmoled,
+            mSmallRadius,
+            mLargeRadius,
+            MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, Color.BLACK),
+            MaterialColors.getColor(this, android.R.attr.colorBackground, Color.BLACK),
+            Color.BLACK,
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ripple_color_primary)),
+            mStrokeWidth,
+            MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, Color.BLACK)
         );
     }
 

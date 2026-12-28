@@ -52,13 +52,13 @@ import com.best.deskclock.tiles.TimerTileService;
 import com.best.deskclock.timer.TimerAlertReceiver;
 import com.best.deskclock.timer.TimerKlaxon;
 import com.best.deskclock.timer.TimerService;
+import com.best.deskclock.utils.CategoryUtils;
 import com.best.deskclock.utils.LogUtils;
 import com.best.deskclock.utils.RingtoneUtils;
 import com.best.deskclock.utils.SdkUtils;
 import com.best.deskclock.utils.Utils;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -271,16 +271,17 @@ public final class TimerModel {
      * @param isFlashOn         {@code true} indicates the flash should turn on when the timer is expired
      * @param turnOffMedia      {@code true} indicates the media should turn off when the timer is expired
      * @param deleteAfterUse    {@code true} indicates the timer should be deleted when it is reset
+     * @param categoryIds       the category ids
      * @return the newly added timer
      */
     @NonNull
     Timer addTimer(long length, @Nullable String label, @NonNull String buttonAddTime, @NonNull String buttonRemoveTime,
                    @Nullable Uri ringtone, int autoSilence, int crescendoDuration, boolean isVibrate, @NonNull String vibrationPattern,
-                   boolean isFlashOn, boolean turnOffMedia, boolean deleteAfterUse) {
+                   boolean isFlashOn, boolean turnOffMedia, boolean deleteAfterUse, @NonNull long[] categoryIds) {
 
         // Create the timer instance.
         Timer timer = new Timer(-1, RESET, length, length, Timer.UNUSED, Timer.UNUSED, length, label, buttonAddTime, buttonRemoveTime,
-            ringtone, autoSilence, crescendoDuration, isVibrate, vibrationPattern, isFlashOn, turnOffMedia, deleteAfterUse);
+            ringtone, autoSilence, crescendoDuration, isVibrate, vibrationPattern, isFlashOn, turnOffMedia, deleteAfterUse, categoryIds);
 
         // Add the timer to permanent storage.
         timer = TimerDAO.addTimer(mPrefs, timer);
@@ -487,11 +488,81 @@ public final class TimerModel {
     }
 
     /**
+     * Returns the list of all timer categories.
+     */
+    @NonNull
+    List<TimerCategory> getTimerCategories() {
+        return TimerCategoryDAO.getTimerCategories(mPrefs);
+    }
+
+    /**
+     * Creates and adds a new timer category with the given name.
+     */
+    @NonNull
+    TimerCategory addTimerCategory(@NonNull String name) {
+        return TimerCategoryDAO.addTimerCategory(mPrefs, name);
+    }
+
+    /**
+     * Renames an existing timer category.
+     */
+    void renameTimerCategory(long categoryId, @NonNull String newName) {
+        TimerCategoryDAO.renameTimerCategory(mPrefs, categoryId, newName);
+    }
+
+    /**
+     * Removes a timer category and optionally deletes its associated timers.
+     */
+    void removeTimerCategory(long categoryId, boolean deleteAssociatedTimers) {
+        TimerCategoryDAO.removeTimerCategory(mPrefs, categoryId);
+
+        // Reset the default timer category setting if it pointed to the deleted category
+        if (SettingsDAO.getDefaultTimerCategory(mPrefs) == categoryId) {
+            SettingsDAO.setDefaultTimerCategory(mPrefs, CategoryUtils.DEFAULT_CATEGORY_ID);
+        }
+
+        final List<Timer> timers = new ArrayList<>(getMutableTimers());
+        for (Timer timer : timers) {
+            final long[] currentIds = timer.getCategoryIds();
+            final List<Long> remainingIds = new ArrayList<>(currentIds.length);
+            boolean belongsToCategory = false;
+
+            for (long id : currentIds) {
+                if (id == categoryId) {
+                    belongsToCategory = true;
+                } else {
+                    remainingIds.add(id);
+                }
+            }
+
+            if (!belongsToCategory) {
+                continue;
+            }
+
+            if (deleteAssociatedTimers && remainingIds.isEmpty()) {
+                // Only delete if the timer belonged exclusively to this category
+                removeTimer(timer, R.string.label_deskclock);
+            } else {
+                final long[] newIds;
+                if (remainingIds.isEmpty()) {
+                    newIds = new long[]{CategoryUtils.DEFAULT_CATEGORY_ID};
+                } else {
+                    newIds = new long[remainingIds.size()];
+                    for (int i = 0; i < remainingIds.size(); i++) {
+                        newIds[i] = remainingIds.get(i);
+                    }
+                }
+                updateTimer(timer.setCategoryIds(newIds));
+            }
+        }
+    }
+
+    /**
      * @return the uri of the default ringtone to play for all timers when no user selection exists
      */
     Uri getDefaultTimerRingtoneUri() {
         if (mDefaultTimerRingtoneUri == null) {
-            mDefaultTimerRingtoneUri = RingtoneUtils.getResourceUri(mContext, R.raw.timer_expire);
+            mDefaultTimerRingtoneUri = RingtoneUtils.getResourceUri(mContext, R.raw.default_app_ringtone);
         }
 
         return mDefaultTimerRingtoneUri;
@@ -574,7 +645,7 @@ public final class TimerModel {
                 }
             }
 
-            Collections.sort(mExpiredTimers, Timer.createTimerStateComparator(SettingsDAO.getTimerSortingPreference(mPrefs)));
+            mExpiredTimers.sort(Timer.createTimerStateComparator(SettingsDAO.getTimerSortingPreference(mPrefs)));
         }
 
         return mExpiredTimers;
@@ -590,7 +661,7 @@ public final class TimerModel {
                 }
             }
 
-            Collections.sort(mMissedTimers, Timer.createTimerStateComparator(SettingsDAO.getTimerSortingPreference(mPrefs)));
+            mMissedTimers.sort(Timer.createTimerStateComparator(SettingsDAO.getTimerSortingPreference(mPrefs)));
         }
 
         return mMissedTimers;
@@ -1168,9 +1239,27 @@ public final class TimerModel {
      * Update the timer tile in the quick settings panel.
      */
     private void updateQuickSettingsTile() {
-        if (SdkUtils.isAtLeastAndroid7()) {
-            TileService.requestListeningState(mContext, new ComponentName(mContext, TimerTileService.class));
+        TileService.requestListeningState(mContext, new ComponentName(mContext, TimerTileService.class));
+    }
+
+    /**
+     * Update the default timer ringtone.
+     * This is only necessary when updating the app to version 2.42.
+     */
+    boolean migrateDefaultTimerRingtone(@NonNull Set<String> oldUris, @NonNull Uri newUri) {
+        boolean success = TimerDAO.migrateDefaultTimerRingtone(mPrefs, oldUris, newUri);
+
+        if (success) {
+            invalidateTimerRingtoneCache();
         }
+
+        return success;
+    }
+
+    void invalidateTimerRingtoneCache() {
+        mDefaultTimerRingtoneUri = null;
+        mTimerRingtoneUri = null;
+        mTimerRingtoneTitle = null;
     }
 
     /**
