@@ -47,8 +47,9 @@ Each fork change is either in a fork file or marked where it touches upstream, s
 sync merges cleanly and a conflict shows at a glance whose line it is.
 
 - **New code goes in fork files**: `app/src/main/java/com/best/deskclock/fork/` (`spotify/`,
-  `homeassistant/`, `math/`, `backup/`, `settings/`, `theme/`, `stopwatch/`), tests in
-  `app/src/test/java/com/best/deskclock/fork/` (run `:app:testDebugUnitTest`). Resources get a
+  `homeassistant/`, `math/`, `snooze/`, `holiday/`, `backup/`, `settings/`, `theme/`, `ringing/`,
+  `clock/`, `timer/`, `stopwatch/`), tests in `app/src/test/java/com/best/deskclock/fork/` (run
+  `:app:testDebugUnitTest`; `TestApp` gives them the app's context and settings). Resources get a
   `fork_` prefix (`values/fork_strings_<area>.xml`, `layout/fork_*`, `xml/fork_*`,
   `drawable/fork_*`, `drawable/ic_fork_*`). Build settings and test dependencies go in
   `app/fork.gradle`. Fork files need no markers.
@@ -96,6 +97,9 @@ sync, read upstream's diff for these and check the fork side:
 | `controller/AlarmMathMissionController.java`, `alarms/AlarmMathChallenge.java`, `layout/alarm_math_challenge_dialog.xml` | `fork/math/MathMissionController` extends the first and replaces the dialog: port new behavior |
 | `dialogfragment/AlarmMathHardnessLevelDialogFragment.java`, `layout/alarm_math_hardness_level_dialog.xml`, the level keys in `PreferencesDefaultValues` | `fork/math/MathChallengeLevels`, `MathLevelButtons` (four extra levels between upstream's) |
 | `layout/alarm_edit_bottom_sheet.xml`, the third group in `AlarmEditBottomSheetFragment` | `fork/math/AlarmMathRows`, `layout/fork_alarm_edit_math_*` (rows added in code around upstream's hardness row) |
+| A new way to snooze: `AlarmStateManager`, `AlarmActivity`, `AlarmNotifications`, `AlarmService`, `HandleApiCalls` | `fork/snooze/SnoozeLimit`: only a snooze the user asks for counts, and after the last one the alarm must keep ringing |
+| A new way to change, switch off or delete an alarm in the list or the edit panel | `fork/math/RingingMathGuard`: while the alarm rings, its math challenge comes first |
+| `provider/Alarm.java` `getNextAlarmTime`, the pause dates per alarm, the date picker | `fork/holiday/HolidayPause`: every way to compute the next time must skip the holiday |
 | New code that reads `alarm.mathHardnessLevel` directly | It misses the per-alarm math switch: use `fork/math/MathSettings.isRequired` or `AlarmUtils.hasMathMission` |
 | `provider/Alarm.java` (constructors, projections, parcel, comparisons), `ClockProvider`, `ClockDatabaseHelper` | `fork/math/AlarmMath`, `MathDatabase`: a new copy or read path must carry `math` |
 | `alarms/AlarmKlaxon.java` | `fork/spotify/SpotifyAlarmRinger`: upstream's ringtone code runs inside the `playRingtone` lambda, so its early returns only leave the lambda |
@@ -108,4 +112,10 @@ sync, read upstream's diff for these and check the fork side:
 | `base/BaseActivity.java` theme setup, `values/styles.xml` dialog styles | `fork/theme/ForkExpressive.applyTheme`, `values/fork_styles_expressive.xml` (an overlay on upstream's theme and accent colors) |
 | `DeskClock.java` FAB and toolbar setup, `layout/desk_clock.xml` | `fork/theme/ForkExpressive.styleMainScreen` (FAB shapes and colors, title style) |
 | `timer/TimerSetupView.java`, `layout/timer_setup_digits.xml`, `timer/BaseTimerItem.java` | `ForkExpressive.morphButtonsOnPress`, `waveWhileRunning` |
+| `utils/ThemeUtils.java` `cardBackground`, `buildExpressiveCard` | `fork/theme/MorphCard` is the drawable they build: a card built elsewhere neither rounds off nor takes the fill of a row that is on |
+| `layout/alarm_edit_bottom_sheet.xml`, `layout/timer_edit_bottom_sheet.xml` | A new checkbox becomes a `MaterialSwitch`, a new button goes in the floating toolbar, see `fork/theme/EditPanelLook` |
+| `layout/alarm_activity.xml`, `layout/expired_timers_activity.xml`, the colors of the ringing screen in the settings | `fork/ringing/RingingLook` only replaces colors the user left at upstream's default |
+| The timer card layouts, `timer/TimerViewHolder.java` | `fork/theme/TimerCardLook` moves neighboring buttons into a group at runtime, by their constraints |
+| `clock/CityViewHolder.java`, `ringtone/RingtoneAdapter.java`, `layout/ringtone_item_sound.xml` | `fork/clock/ClockTabLook`, `fork/theme/ListLook` |
+| `DeskClockApplication.getAppContext` | Returns null until the app has started, also in a backup or restore |
 | `uicomponents/StopwatchCircleView.java`, `layout*/stopwatch_fragment.xml` | `fork/stopwatch/ExpressiveStopwatchView` replaces it in the layouts: port changes to its lap logic or `update()` contract |
