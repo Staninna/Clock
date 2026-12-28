@@ -75,6 +75,7 @@
     <string name="fork_ha_error_host_not_found">Server not found. Check the address and that this device is on the same network.</string>
     <string name="fork_ha_error_refused">The server refused the connection. Is Home Assistant running, and is the port right (usually 8123)?</string>
     <string name="fork_ha_error_timeout">The server didn\'t answer in time. Is Home Assistant running and reachable from this device?</string>
+    <string name="fork_ha_error_local_network">Clock may not reach devices on your home network. Allow it under Permissions, Nearby devices in the app info, then try again.</string>
     <string name="fork_ha_error_ssl">Secure connection failed. Check the certificate, or use http:// on your home network.</string>
     <string name="fork_ha_error_unauthorized">The token was refused. Create a new long-lived access token and paste it again.</string>
     <string name="fork_ha_error_not_home_assistant">This address doesn\'t look like Home Assistant</string>

@@ -32,6 +32,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * Shares the alarms of this device with Home Assistant.
@@ -150,7 +151,7 @@ public final class HomeAssistant {
                         sLastNextAlarmSentAt = now;
                     }
 
-                    run(appContext, "next alarm", client -> client.updateSensors(array(update)));
+                    run(appContext, "next alarm", true, client -> client.updateSensors(array(update)));
                 } catch (RuntimeException e) {
                     LogUtils.e("HomeAssistant: unable to prepare the next alarm", e);
                 }
@@ -174,7 +175,7 @@ public final class HomeAssistant {
             final JSONObject eventData = buildEventData(appContext, prefs, instance, eventType, snoozeUntil);
             final JSONObject stateUpdate = buildAlarmStateUpdate(prefs, instance, state, snoozeUntil);
 
-            run(appContext, eventType, client -> {
+            run(appContext, eventType, false, client -> {
                 client.fireEvent(eventData);
                 client.updateSensors(array(stateUpdate));
             });
@@ -220,8 +221,9 @@ public final class HomeAssistant {
                 HomeAssistantSettings.setLastSync(prefs, System.currentTimeMillis());
 
                 main.post(() -> callback.onConnected(info));
-            } catch (HomeAssistantClient.HomeAssistantException e) {
-                LogUtils.w("HomeAssistant: connection failed: " + e.failure + " " + e.getMessage());
+            } catch (HomeAssistantClient.HomeAssistantException error) {
+                final HomeAssistantClient.HomeAssistantException e = LocalNetwork.explain(appContext, client.getBaseUrl(), error);
+                LogUtils.w("HomeAssistant: connection failed: " +e.failure + " " + e.getMessage());
                 main.post(() -> callback.onFailed(e));
             } catch (RuntimeException e) {
                 LogUtils.e("HomeAssistant: connection failed", e);
@@ -293,7 +295,7 @@ public final class HomeAssistant {
             sLastNextAlarmPayload = null;
         }
 
-        run(appContext, "next alarm (cleared)", client -> client.updateSensors(array(update)));
+        run(appContext, "next alarm (cleared)", true, client -> client.updateSensors(array(update)));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -303,7 +305,42 @@ public final class HomeAssistant {
         void run(@NonNull Session session) throws HomeAssistantClient.HomeAssistantException;
     }
 
-    private static void run(@NonNull Context appContext, @NonNull String what, @NonNull Operation operation) {
+    /**
+     * Called by {@link NextAlarmJob}: one try to send the next alarm as it is now.
+     *
+     * @param onDone gets {@code false} if it makes sense to try again later
+     */
+    static void sendNextAlarmAgain(@NonNull Context context, @NonNull Consumer<Boolean> onDone) {
+        final Context appContext = context.getApplicationContext();
+        final SharedPreferences prefs = getDefaultSharedPreferences(appContext);
+
+        EXECUTOR.execute(() -> {
+            boolean isDone = true;
+            try {
+                if (HomeAssistantSettings.isActive(prefs)) {
+                    final AlarmInstance next = HomeAssistantSettings.shareNextAlarm(prefs)
+                        ? AlarmInstance.getNextFiringAlarm(appContext) : null;
+                    new Session(appContext, prefs).updateSensors(array(buildNextAlarmUpdate(appContext, prefs, next)));
+                    HomeAssistantSettings.setLastSync(prefs, System.currentTimeMillis());
+                    LogUtils.i("HomeAssistant: sent the next alarm after an earlier failure");
+                }
+            } catch (HomeAssistantClient.HomeAssistantException e) {
+                LogUtils.w("HomeAssistant: still unable to send the next alarm (" + e.failure + ")");
+                HomeAssistantSettings.setLastError(prefs, e.failure.name());
+                isDone = !canPassLater(e.failure);
+            } catch (RuntimeException e) {
+                LogUtils.e("HomeAssistant: unable to send the next alarm", e);
+            }
+            onDone.accept(isDone);
+        });
+    }
+
+    /**
+     * @param isNextAlarm {@code true} to send the next alarm later when the server can't be reached.
+     *                    Events are not sent later: an automation would run at the wrong moment.
+     */
+    private static void run(@NonNull Context appContext, @NonNull String what, boolean isNextAlarm,
+                            @NonNull Operation operation) {
         final PowerManager.WakeLock wakeLock = acquireWakeLock(appContext);
 
         EXECUTOR.execute(() -> {
@@ -318,11 +355,19 @@ public final class HomeAssistant {
                         operation.run(new Session(appContext, prefs));
                         HomeAssistantSettings.setLastSync(prefs, System.currentTimeMillis());
                         LogUtils.i("HomeAssistant: sent " + what);
+                        if (isNextAlarm) {
+                            NextAlarmJob.cancel(appContext);
+                        }
                         return;
                     } catch (HomeAssistantClient.HomeAssistantException e) {
                         boolean retryable = isRetryable(e.failure);
                         LogUtils.w("HomeAssistant: unable to send " + what + " (" + e.failure + ")"
                             + (retryable && attempt < RETRY_DELAYS_MS.length ? ", retrying" : ""));
+
+                        // Planned at the first failure: Android may freeze the app before the last try.
+                        if (isNextAlarm && attempt == 0 && canPassLater(e.failure)) {
+                            NextAlarmJob.schedule(appContext);
+                        }
 
                         if (!retryable || attempt >= RETRY_DELAYS_MS.length) {
                             HomeAssistantSettings.setLastError(prefs, e.failure.name());
@@ -381,6 +426,14 @@ public final class HomeAssistant {
             case HOST_NOT_FOUND, CONNECTION_REFUSED, TIMEOUT, SERVER_ERROR, NETWORK -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Also counts the answers of a network with a login page, which stands in for the server.
+     */
+    private static boolean canPassLater(@NonNull HomeAssistantClient.Failure failure) {
+        return isRetryable(failure) || failure == HomeAssistantClient.Failure.SSL
+            || failure == HomeAssistantClient.Failure.NOT_HOME_ASSISTANT;
     }
 
     @Nullable
@@ -497,8 +550,9 @@ public final class HomeAssistant {
 
             try {
                 return client.sendWebhook(webhookId, type, data);
-            } catch (HomeAssistantClient.HomeAssistantException e) {
-                if (e.failure != HomeAssistantClient.Failure.WEBHOOK_GONE || TextUtils.isEmpty(HomeAssistantSettings.getToken(mPrefs))) {
+            } catch (HomeAssistantClient.HomeAssistantException error) {
+                final HomeAssistantClient.HomeAssistantException e = LocalNetwork.explain(mContext, client.getBaseUrl(), error);
+                if (e.failure !=HomeAssistantClient.Failure.WEBHOOK_GONE || TextUtils.isEmpty(HomeAssistantSettings.getToken(mPrefs))) {
                     throw e;
                 }
 

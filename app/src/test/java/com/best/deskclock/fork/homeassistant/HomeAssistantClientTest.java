@@ -43,6 +43,17 @@ public class HomeAssistantClientTest {
     }
 
     @Test
+    public void tellsAddressesAtHomeFromPublicOnes() {
+        for (String host : new String[]{"homeassistant.local", "192.168.1.20", "10.0.2.2", "homeassistant", "fd00::1"}) {
+            assertTrue(host, HomeAssistantClient.isLocalHost(host));
+        }
+        assertFalse(HomeAssistantClient.isLocalHost("ha.example.com"));
+        assertFalse(HomeAssistantClient.isLocalHost("8.8.8.8"));
+        assertEquals("fd00::1", HomeAssistantClient.hostOf("https://[fd00::1]:8123"));
+        assertEquals("ha.example.com", HomeAssistantClient.hostOf("https://HA.example.com"));
+    }
+
+    @Test
     public void slugifiesDeviceNames() {
         assertEquals("pixel_8_clock", HomeAssistantSettings.slugify("Pixel 8 Clock"));
         assertEquals("stan_s_phone", HomeAssistantSettings.slugify("Stan's phone!"));

@@ -20,6 +20,8 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -58,6 +60,10 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
     private Button mConnectButton;
     private HomeAssistantDiscovery mDiscovery;
     private boolean mBusy;
+    private Runnable mAfterPermission;
+
+    private final ActivityResultLauncher<String> mLocalNetworkRequest =
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), this::onLocalNetworkAnswer);
 
     private final TextWatcher mWatcher = new TextWatcher() {
         @Override
@@ -171,8 +177,36 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
         super.onDestroyView();
     }
 
+    /**
+     * Asks for access to the local network when it is needed and missing.
+     *
+     * @param next what to do once it is allowed
+     * @return {@code true} if the user is being asked
+     */
+    private boolean asksForLocalNetwork(boolean isNeeded, @NonNull Runnable next) {
+        if (!isNeeded) {
+            return false;
+        }
+
+        mAfterPermission = next;
+        mLocalNetworkRequest.launch(LocalNetwork.PERMISSION);
+        return true;
+    }
+
+    private void onLocalNetworkAnswer(boolean isAllowed) {
+        final Runnable next = mAfterPermission;
+        mAfterPermission = null;
+
+        if (!isAllowed) {
+            showStatus(false, getString(R.string.fork_ha_error_local_network), true);
+        } else if (next != null) {
+            next.run();
+        }
+    }
+
     private void discover() {
-        if (mBinding == null || mBusy) {
+        if (mBinding == null || mBusy
+            || asksForLocalNetwork(LocalNetwork.isBlocked(requireContext()), this::discover)) {
             return;
         }
 
@@ -261,7 +295,8 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
     }
 
     private void connect() {
-        if (!canConnect() || mBusy) {
+        if (!canConnect() || mBusy || asksForLocalNetwork(LocalNetwork.needsPermission(requireContext(),
+            textOf(mBinding.editUrl.getText())), this::connect)) {
             return;
         }
 
@@ -315,6 +350,7 @@ public class HomeAssistantConnectDialogFragment extends DialogFragment {
             case HOST_NOT_FOUND -> R.string.fork_ha_error_host_not_found;
             case CONNECTION_REFUSED -> R.string.fork_ha_error_refused;
             case TIMEOUT -> R.string.fork_ha_error_timeout;
+            case LOCAL_NETWORK_DENIED -> R.string.fork_ha_error_local_network;
             case SSL -> R.string.fork_ha_error_ssl;
             case UNAUTHORIZED -> R.string.fork_ha_error_unauthorized;
             case NOT_HOME_ASSISTANT -> R.string.fork_ha_error_not_home_assistant;

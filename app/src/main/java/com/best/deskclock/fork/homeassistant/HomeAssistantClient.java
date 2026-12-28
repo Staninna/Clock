@@ -48,6 +48,8 @@ public final class HomeAssistantClient {
         HOST_NOT_FOUND,
         CONNECTION_REFUSED,
         TIMEOUT,
+        /** The user has not allowed connections to devices at home. */
+        LOCAL_NETWORK_DENIED,
         SSL,
         UNAUTHORIZED,
         NOT_HOME_ASSISTANT,
@@ -142,30 +144,36 @@ public final class HomeAssistantClient {
      * address, so the token could be read by others on the way.
      */
     public static boolean isInsecurePublicUrl(@NonNull String normalizedUrl) {
-        if (!normalizedUrl.startsWith("http://")) {
-            return false;
-        }
+        return normalizedUrl.startsWith("http://") && !isLocalHost(hostOf(normalizedUrl));
+    }
 
-        String host;
+    /**
+     * @return the host name or address in a normalized address, without the brackets of IPv6
+     */
+    @NonNull
+    static String hostOf(@NonNull String normalizedUrl) {
         try {
-            host = new URL(normalizedUrl).getHost().replace("[", "").replace("]", "").toLowerCase(Locale.ROOT);
+            return new URL(normalizedUrl).getHost().replace("[", "").replace("]", "").toLowerCase(Locale.ROOT);
         } catch (IOException e) {
-            return false;
+            return "";
         }
+    }
 
+    /**
+     * @return {@code true} if the host looks like a device on the local network, or this device
+     */
+    static boolean isLocalHost(@NonNull String host) {
         if (host.contains(":")) {
             // IPv6 literal: unique local (fc00::/7), link-local or loopback.
-            return !(host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80") || host.equals("::1"));
+            return host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80") || host.equals("::1");
         }
 
-        boolean local = host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home")
+        return host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home")
             || host.endsWith(".internal") || host.endsWith(".home.arpa") || !host.contains(".")
             || host.matches("^(10|127)\\..*")
             || host.matches("^192\\.168\\..*")
             || host.matches("^172\\.(1[6-9]|2[0-9]|3[01])\\..*")
             || host.matches("^100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\..*"); // CGNAT, e.g. Tailscale
-
-        return !local;
     }
 
     @NonNull
