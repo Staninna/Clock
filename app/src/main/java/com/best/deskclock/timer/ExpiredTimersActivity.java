@@ -214,6 +214,7 @@ public class ExpiredTimersActivity extends BaseActivity implements SensorEventLi
         }
 
         initTimerBackground();
+        com.best.deskclock.fork.ringing.RingingLook.apply(mBinding, getPrefs()); // fork: the same look as the ringing alarm
 
         // Create views for each of the expired timers.
         for (Timer timer : expiredTimers) {

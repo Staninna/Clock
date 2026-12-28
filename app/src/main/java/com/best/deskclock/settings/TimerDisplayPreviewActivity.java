@@ -119,6 +119,7 @@ public class TimerDisplayPreviewActivity extends BaseActivity {
         }
 
         initTimerBackground();
+        com.best.deskclock.fork.ringing.RingingLook.apply(mBinding, getPrefs()); // fork: the same look as the ringing alarm
 
         // Creating a dummy timer
         final long now = Utils.currentTimeMillis();

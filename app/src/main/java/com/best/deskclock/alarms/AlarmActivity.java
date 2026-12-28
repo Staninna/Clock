@@ -686,6 +686,7 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
         float maxDeltaX = (getAvailableSlideZoneWidth() - mBinding.alarmButton.getWidth()) / 2f;
         deltaX = Math.max(-maxDeltaX, Math.min(deltaX, maxDeltaX));
         mBinding.alarmButton.setTranslationX(deltaX);
+        com.best.deskclock.fork.ringing.RingingLook.stretch(mBinding.alarmButton, deltaX, maxDeltaX); // fork: stretches while it is pulled
 
         if (Math.abs(deltaX) >= maxDeltaX) {
             if (mTranslationAnimator != null && (mTranslationAnimator.isRunning() || mTranslationAnimator.isStarted())) {
@@ -921,6 +922,7 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
         }
 
         updateSnoozeTexts();
+        com.best.deskclock.fork.ringing.RingingLook.apply(mBinding, getPrefs(), SettingsDAO.getAlarmFeaturesToDisplay(getPrefs()).contains(VISIBLE_BACKGROUND_IMAGE) ? mAlarm.backgroundImage : null); // fork: big clock on a turning shape, wallpaper colors
         com.best.deskclock.fork.snooze.SnoozeLimitViews.bind(mBinding, getPrefs(), mAlarmInstance); // fork: how many snoozes are left
         initRingtoneTitle();
     }
@@ -1600,6 +1602,7 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
             .translationX(0)
             .setDuration(AnimatorUtils.SHORT_ANIMATION_DURATION)
             .start();
+        com.best.deskclock.fork.ringing.RingingLook.springBack(mBinding.alarmButton); // fork: snaps back with a spring
 
         if (mTranslationAnimator != null && !mTranslationAnimator.isRunning()) {
             mTranslationAnimator.start();

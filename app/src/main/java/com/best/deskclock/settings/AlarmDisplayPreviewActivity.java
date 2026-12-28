@@ -277,6 +277,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
         updateSnoozeText();
 
         initRingtoneTitle();
+        com.best.deskclock.fork.ringing.RingingLook.apply(mBinding, getPrefs(), getIntent().getStringExtra(AlarmUtils.EXTRA_PREVIEW_BACKGROUND_IMAGE)); // fork: the same look as the ringing alarm
     }
 
     @Override
@@ -416,6 +417,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
         float maxDeltaX = (getAvailableSlideZoneWidth() - mBinding.alarmButton.getWidth()) / 2f;
         deltaX = Math.max(-maxDeltaX, Math.min(deltaX, maxDeltaX));
         mBinding.alarmButton.setTranslationX(deltaX);
+        com.best.deskclock.fork.ringing.RingingLook.stretch(mBinding.alarmButton, deltaX, maxDeltaX); // fork: stretches while it is pulled
 
         if (Math.abs(deltaX) >= maxDeltaX) {
             if (mTranslationAnimator != null && (mTranslationAnimator.isRunning() || mTranslationAnimator.isStarted())) {
@@ -1117,6 +1119,7 @@ public class AlarmDisplayPreviewActivity extends BaseActivity implements View.On
             .translationX(0)
             .setDuration(AnimatorUtils.SHORT_ANIMATION_DURATION)
             .start();
+        com.best.deskclock.fork.ringing.RingingLook.springBack(mBinding.alarmButton); // fork: snaps back with a spring
 
         if (mTranslationAnimator != null && !mTranslationAnimator.isRunning()) {
             mTranslationAnimator.start();
