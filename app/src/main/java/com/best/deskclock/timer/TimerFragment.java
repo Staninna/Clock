@@ -311,6 +311,7 @@ public final class TimerFragment extends DeskClockFragment implements RunnableFr
         }
 
         mBinding.timerSetupView.setFabContainer(this);
+        com.best.deskclock.fork.timer.QuickTimerRow.attach(mBinding.timerSetupView, this::onFabClick); // fork: common lengths
         mBinding.timerSpinnerSetupView.setOnChangeListener(() -> {
             if (hasValidInput() != isTimerValueValid) {
                 isTimerValueValid = hasValidInput();
@@ -781,6 +782,8 @@ public final class TimerFragment extends DeskClockFragment implements RunnableFr
                 );
 
                 Events.sendTimerEvent(R.string.action_create, R.string.label_deskclock);
+
+                com.best.deskclock.fork.timer.QuickTimers.record(getPrefs(), timerLength); // fork: common lengths
 
                 // Start the new timer.
                 getDataModel().startTimer(timer);

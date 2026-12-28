@@ -44,6 +44,16 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toTopOf="@+id/timer_setup_time_bottom" />
 
+    <!-- fork: buttons that start a common length with one tap; the keypad below starts under them -->
+    <com.best.deskclock.fork.timer.QuickTimerRow
+        android:id="@+id/fork_quick_timers"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/timer_setup_time_bottom" />
+
     <include
         layout="@layout/timer_setup_digits"
         android:id="@+id/timer_setup_digits_layout"
@@ -53,7 +63,7 @@
         app:layout_constraintDimensionRatio="3:4"
         app:layout_constraintStart_toStartOf="@+id/guide_start"
         app:layout_constraintEnd_toEndOf="@+id/guide_end"
-        app:layout_constraintTop_toBottomOf="@+id/timer_setup_time_bottom"
+        app:layout_constraintTop_toBottomOf="@+id/fork_quick_timers"
         app:layout_constraintBottom_toBottomOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

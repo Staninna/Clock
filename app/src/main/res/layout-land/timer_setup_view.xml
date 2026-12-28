@@ -26,6 +26,17 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/timer_setup_view_guide"
         app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@+id/fork_quick_timers" />
+
+    <!-- fork: buttons that start a common length with one tap; the time above ends at them -->
+    <com.best.deskclock.fork.timer.QuickTimerRow
+        android:id="@+id/fork_quick_timers"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="16dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/timer_setup_view_guide"
         app:layout_constraintBottom_toBottomOf="parent" />
 
     <include
