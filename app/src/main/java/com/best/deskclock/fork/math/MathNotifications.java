@@ -40,6 +40,9 @@ public final class MathNotifications {
      * When a math challenge is required, the alarm can only be snoozed or dismissed from the alarm
      * screen: removes the snooze and dismiss actions from the notification, and shows it again when
      * it is swiped away (possible for ongoing notifications since Android 14).
+     *
+     * <p>Android shows the notification of a service without buttons ten seconds late, and the
+     * alarm screen opens with it. Until then the alarm would sound with nothing to stop it.</p>
      */
     public static void requireMath(@NonNull Context context, @NonNull NotificationCompat.Builder notification,
                                    @NonNull Alarm alarm, @NonNull AlarmInstance instance) {
@@ -53,6 +56,7 @@ public final class MathNotifications {
 
         notification
             .clearActions()
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setDeleteIntent(PendingIntent.getService(context, REPOST_REQUEST_CODE, repostIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
