@@ -73,6 +73,8 @@ public final class AlarmTimeClickHandler {
     }
 
     public void displayBottomSheetDialog(@NonNull Alarm alarm, boolean isNewAlarm) {
+        if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mContext, alarm)) return; // fork: solve the math challenge first
+
         AlarmEditBottomSheetFragment fragment =
             AlarmEditBottomSheetFragment.newInstance(alarm, alarm.id, isNewAlarm);
 
@@ -82,6 +84,8 @@ public final class AlarmTimeClickHandler {
 
     public void setAlarmEnabled(@NonNull Alarm alarm, boolean newState) {
         if (newState != alarm.enabled) {
+            if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mContext, alarm)) return; // fork: solve the math challenge first
+
             alarm.enabled = newState;
 
             if (newState) {
@@ -127,6 +131,8 @@ public final class AlarmTimeClickHandler {
     public void dismissAlarmInstance(@NonNull AlarmItemHolder itemHolder, @NonNull AlarmInstance alarmInstance) {
         final Alarm alarm = itemHolder.item;
 
+        if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mContext, alarm)) return; // fork: solve the math challenge first
+
         // For occasional alarms, handle in the same way as the Delete button.
         if (alarm.isDeleteAfterUse()) {
             mAlarmFragment.removeItem(itemHolder);
@@ -154,6 +160,8 @@ public final class AlarmTimeClickHandler {
             return;
         }
 
+        if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mContext, alarm)) return; // fork: solve the math challenge first
+
         mSelectedAlarm = alarm;
 
         if (mConfig.timePickerStyle().equals(SPINNER_TIME_PICKER_STYLE)) {
@@ -167,6 +175,8 @@ public final class AlarmTimeClickHandler {
         if (alarm.lock) {
             return;
         }
+
+        if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mContext, alarm)) return; // fork: solve the math challenge first
 
         mSelectedAlarm = alarm;
         showAlarmDelayPickerDialog();
@@ -282,6 +292,8 @@ public final class AlarmTimeClickHandler {
     }
 
     private void updateExistingAlarm(int hour, int minute, boolean isFromDelay) {
+        if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mContext, mSelectedAlarm)) return; // fork: it started to ring while its time was picked
+
         mSelectedAlarm.hour = hour;
         mSelectedAlarm.minutes = minute;
 

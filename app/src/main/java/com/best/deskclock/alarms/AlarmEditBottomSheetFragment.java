@@ -1471,6 +1471,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private void bindDeleteButton() {
         mBinding.deleteButton.setOnClickListener(v -> {
             Utils.performHapticFeedback(v, mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(requireContext(), mAlarm)) return; // fork: solve the math challenge first
             mIsDeleted = true;
             Events.sendAlarmEvent(R.string.action_delete, R.string.label_deskclock);
             mAlarmUpdateHandler.asyncDeleteAlarm(mAlarm);
@@ -1502,6 +1503,7 @@ public class AlarmEditBottomSheetFragment extends BottomSheetDialogFragment {
     private void bindSaveButton() {
         mBinding.saveButton.setOnClickListener(v -> {
             Utils.performHapticFeedback(v, mIsVibrationEnabled, HapticFeedbackConstantsCompat.VIRTUAL_KEY);
+            if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(requireContext(), mAlarm)) return; // fork: it started to ring while it was edited; the panel keeps the edits
 
             Events.sendAlarmEvent(R.string.action_save, R.string.label_deskclock);
 

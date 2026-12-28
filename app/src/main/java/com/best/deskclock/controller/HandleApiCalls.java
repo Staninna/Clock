@@ -384,6 +384,7 @@ public class HandleApiCalls extends Activity {
         if (!alarms.isEmpty()) {
             // Enable the first matching alarm.
             alarm = alarms.get(0);
+            if (com.best.deskclock.fork.math.RingingMathGuard.sendsBackCaller(this, alarm)) return; // fork: setting it again would stop it without the math challenge
             alarm.enabled = true;
             AlarmVisualCache.invalidate(alarm.id);
             alarm.updateAlarm(cr);

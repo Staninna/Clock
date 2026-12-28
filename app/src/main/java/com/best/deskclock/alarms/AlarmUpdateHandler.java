@@ -128,6 +128,8 @@ public final class AlarmUpdateHandler {
         AppExecutors.getDiskIO().execute(() -> {
             ContentResolver cr = mAppContext.getContentResolver();
 
+            if (com.best.deskclock.fork.math.RingingMathGuard.sendsBackUpdate(mAppContext, alarm, minorUpdate)) return; // fork: solve the math challenge first
+
             // Update alarm
             alarm.updateAlarm(cr);
 
@@ -229,6 +231,7 @@ public final class AlarmUpdateHandler {
                 // Nothing to do here, just return.
                 return;
             }
+            if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(mAppContext, alarm)) return; // fork: solve the math challenge first
             AlarmStateManager.deleteAllInstances(mAppContext, mPrefs, alarm.id);
             final boolean deleted = Alarm.deleteAlarm(mAppContext.getContentResolver(), alarm.id);
 

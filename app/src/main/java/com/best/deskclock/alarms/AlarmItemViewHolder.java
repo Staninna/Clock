@@ -213,6 +213,11 @@ public class AlarmItemViewHolder extends RecyclerView.ViewHolder {
         mBinding.onOffButton.setChecked(alarm.enabled);
         mBinding.onOffButton.setOnCheckedChangeListener((compoundButton, checked) -> {
             mItemHolder.getAlarmTimeClickHandler().setAlarmEnabled(mItemHolder.item, checked);
+            // fork: the alarm rings and asks its math challenge first, so the switch goes back
+            if (mItemHolder.item.enabled != checked) {
+                bindOnOffSwitch(mItemHolder.item);
+                return;
+            }
             if (checked) {
                 Utils.performHapticFeedback(
                     compoundButton, mAdapter.getHaptics().isVibrationsEnabled(), HapticFeedbackConstantsCompat.VIRTUAL_KEY);

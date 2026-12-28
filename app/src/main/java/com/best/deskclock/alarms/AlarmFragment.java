@@ -957,6 +957,14 @@ public final class AlarmFragment extends DeskClockFragment
         AlarmItemViewHolder alarmHolder = (AlarmItemViewHolder) viewHolder;
         AlarmItemHolder itemHolder = alarmHolder.getItemHolder();
 
+        // fork: solve the math challenge first; the row comes back as a new view, this one stays swiped out
+        if (com.best.deskclock.fork.math.RingingMathGuard.sendsBack(requireContext(), itemHolder.item)) {
+            final int position = viewHolder.getBindingAdapterPosition();
+            java.util.Objects.requireNonNull(mBinding.alarmRecyclerView.getLayoutManager()).removeView(viewHolder.itemView);
+            mItemAdapter.notifyItemChanged(position);
+            return;
+        }
+
         removeItem(itemHolder);
 
         final Alarm alarm = itemHolder.item;
@@ -1278,7 +1286,7 @@ public final class AlarmFragment extends DeskClockFragment
                         List<Alarm> alarmsToUpdate = Alarm.getAlarmsByCategory(appContext.getContentResolver(), categoryId);
 
                         for (Alarm alarm : alarmsToUpdate) {
-                            if (mDeleteAlarmsWithCategory) {
+                            if (mDeleteAlarmsWithCategory && !com.best.deskclock.fork.math.RingingMathGuard.sendsBack(appContext, alarm)) { // fork: a ringing math alarm stays, in the default category
                                 // Delete alarms with the category
                                 AlarmStateManager.deleteAllInstances(appContext, getPrefs(), alarm.id);
                                 Alarm.deleteAlarm(appContext.getContentResolver(), alarm.id);
