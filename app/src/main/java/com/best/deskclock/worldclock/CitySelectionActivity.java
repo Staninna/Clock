@@ -82,6 +82,7 @@ public final class CitySelectionActivity extends BaseActivity {
         mSearchView = SearchUtils.createSearchView(this, R.string.city_search_hint, getGeneralTypeface(), getDisplayMetrics());
 
         mBinding.toolbar.addView(mSearchView);
+        com.best.deskclock.fork.theme.ListLook.searchBar(mBinding.toolbar, mSearchView); // fork: Material search bar
 
         Locale locale = getLocale();
         String pattern24 = DateFormat.getBestDateTimePattern(locale, getString(R.string.time_24_hour));

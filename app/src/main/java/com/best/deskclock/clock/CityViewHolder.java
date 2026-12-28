@@ -191,6 +191,8 @@ public class CityViewHolder extends RecyclerView.ViewHolder {
             mBinding.getRoot().setOnClickListener(null);
             mBinding.worldClockCityContainer.cityNote.setVisibility(View.GONE);
         }
+
+        com.best.deskclock.fork.clock.ClockTabLook.showCity(mBinding, city.getTimeZone()); // fork: light by day, dark by night
     }
 
     public void updateBackground() {
@@ -217,6 +219,7 @@ public class CityViewHolder extends RecyclerView.ViewHolder {
 
             if (bgState != null) {
                 mBinding.getRoot().setBackground(bgState.newDrawable());
+                com.best.deskclock.fork.clock.ClockTabLook.refreshCity(mBinding); // fork: light by day, dark by night
             }
         }
     }

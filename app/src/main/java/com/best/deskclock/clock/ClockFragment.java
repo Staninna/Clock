@@ -451,6 +451,7 @@ public final class ClockFragment extends DeskClockFragment {
             ClockUtils.setDigitalClockTimeFormat(
                 digitalClock, mSettings.showSeconds, 0.4f, getDigitalClockBoldTypeface(), "sans-serif", Typeface.BOLD, false);
             digitalClock.applyUserPreferredTextSizeSp(mSettings.digitalClockFontSize);
+            com.best.deskclock.fork.clock.ClockTabLook.enlarge(digitalClock, mSettings.digitalClockFontSize, getDigitalClockTypeface()); // fork: larger, bold time
         } else {
             ClockUtils.adjustAnalogClockSize(
                 analogClock,
