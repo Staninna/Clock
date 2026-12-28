@@ -313,6 +313,7 @@ public class HandleApiCalls extends Activity {
         timeFormat.setTimeZone(alarmInstance.getTimeZone());
 
         if (com.best.deskclock.fork.math.MathApiGuard.blocks(activity, prefs, alarmInstance)) return; // fork: only the alarm screen can snooze it
+        if (!com.best.deskclock.fork.snooze.SnoozeLimit.take(activity, prefs, alarmInstance)) return; // fork: no snoozes left
 
         final String time = timeFormat.format(alarmInstance.getAlarmTime().getTime());
         final String reason = activity.getString(R.string.alarm_is_snoozed, time);

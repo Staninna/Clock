@@ -242,6 +242,7 @@ public class AlarmService extends Service {
                     }
 
                     case ALARM_SNOOZE_ACTION -> {
+                        if (!com.best.deskclock.fork.snooze.SnoozeLimit.take(context, mPrefs, mCurrentAlarm)) return; // fork: no snoozes left
                         // Set the alarm state to snooze.
                         // If this broadcast receiver is handling the snooze intent then AlarmActivity
                         // must not be showing, so always show snooze toast.

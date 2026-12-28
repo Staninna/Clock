@@ -5,6 +5,7 @@ package com.best.deskclock.fork.settings;
 import androidx.annotation.NonNull;
 
 import com.best.deskclock.fork.homeassistant.HomeAssistantSettings;
+import com.best.deskclock.fork.snooze.SnoozeLimit;
 import com.best.deskclock.fork.spotify.SpotifyAccount;
 import com.best.deskclock.fork.spotify.SpotifyAlarmPlayer;
 
@@ -28,7 +29,7 @@ public final class DeviceOnlySettings {
     }
 
     public static boolean contains(@NonNull String key) {
-        return KEYS.contains(key);
+        return KEYS.contains(key) || key.startsWith(SnoozeLimit.KEY_USED_PREFIX);
     }
 
     /**
@@ -38,8 +39,10 @@ public final class DeviceOnlySettings {
         for (Iterator<String> sections = backup.keys(); sections.hasNext(); ) {
             final JSONObject section = backup.optJSONObject(sections.next());
             if (section != null) {
-                for (String key : KEYS) {
-                    section.remove(key);
+                for (Iterator<String> keys = section.keys(); keys.hasNext(); ) {
+                    if (contains(keys.next())) {
+                        keys.remove();
+                    }
                 }
             }
         }

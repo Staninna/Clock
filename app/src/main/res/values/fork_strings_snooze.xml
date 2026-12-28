@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-License-Identifier: GPL-3.0-only
+
+    Snooze limit
+-->
+
+<resources>
+    <!-- Setting title: how often a ringing alarm may be snoozed. One limit for all alarms. -->
+    <string name="fork_snooze_limit_title">Snooze limit</string>
+    <!-- Snooze limit: no limit. -->
+    <string name="fork_snooze_limit_none">No limit</string>
+    <!-- Text on the snooze side of the ringing screen, e.g. "Snooze (2 left)". -->
+    <string name="fork_snooze_left">Snooze (%1$d left)</string>
+    <!-- Text on the snooze side of the ringing screen after the last snooze, also said to a voice assistant. -->
+    <string name="fork_snooze_none_left">No snoozes left</string>
+    <!-- Ringing screen: the only button after the last snooze. %1$s is "Dismiss" or "Delete". -->
+    <string name="fork_snooze_none_left_button">%1$s (no snoozes left)</string>
+    <!-- Ringing screen, for screen readers: the slider after the last snooze. -->
+    <string name="fork_snooze_none_left_description">No snoozes left. Swipe right to dismiss</string>
+
+    <string-array name="fork_snooze_limit_entries">
+        <item>@string/fork_snooze_limit_none</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>10</item>
+    </string-array>
+    <!-- Must match fork_snooze_limit_entries. -->
+    <string-array name="fork_snooze_limit_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>10</item>
+    </string-array>
+</resources>

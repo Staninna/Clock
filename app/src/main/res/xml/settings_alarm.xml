@@ -75,6 +75,18 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <!-- fork: how often an alarm may be snoozed; the key is also in SnoozeLimit -->
+        <ListPreference
+            android:key="fork_snooze_limit"
+            android:layout="@layout/settings_preference_layout"
+            android:title="@string/fork_snooze_limit_title"
+            android:entries="@array/fork_snooze_limit_entries"
+            android:entryValues="@array/fork_snooze_limit_values"
+            android:defaultValue="0"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
         <ListPreference
             android:key="key_repeat_missed_alarm"
             android:layout="@layout/settings_preference_layout"

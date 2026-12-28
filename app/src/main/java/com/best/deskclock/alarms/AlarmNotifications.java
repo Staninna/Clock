@@ -488,7 +488,8 @@ public final class AlarmNotifications {
 
         // Setup Snooze Action only if snooze duration has NOT been set to "None" in the settings
         // or if "Enable alarm snooze actions" is enabled in the alarm editing panel.
-        if (instance.mSnoozeDuration != ALARM_SNOOZE_DURATION_DISABLED) {
+        if (instance.mSnoozeDuration != ALARM_SNOOZE_DURATION_DISABLED
+            && !com.best.deskclock.fork.snooze.SnoozeLimit.isUsedUp(com.best.deskclock.DeskClockApplication.getDefaultSharedPreferences(context), instance)) { // fork: only while snoozes are left
             Intent snoozeIntent = AlarmStateManager.createStateChangeIntent(
                 context, instance, AlarmStateManager.ALARM_SNOOZE_TAG, AlarmInstance.SNOOZE_STATE, globalIntentId);
             snoozeIntent.putExtra(AlarmStateManager.FROM_NOTIFICATION_EXTRA, true);

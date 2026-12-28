@@ -921,6 +921,7 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
         }
 
         updateSnoozeTexts();
+        com.best.deskclock.fork.snooze.SnoozeLimitViews.bind(mBinding, getPrefs(), mAlarmInstance); // fork: how many snoozes are left
         initRingtoneTitle();
     }
 
@@ -1564,6 +1565,12 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
             return;
         }
 
+        // fork: after the last snooze, a snooze gesture or button does nothing and the alarm keeps ringing
+        if (action == MISSION_ACTION_SNOOZE && com.best.deskclock.fork.snooze.SnoozeLimit.isUsedUp(getPrefs(), mAlarmInstance)) {
+            resetAnimations();
+            return;
+        }
+
         String mathHardnessLevel =
             AlarmUtils.getEffectiveMathHardnessLevel(mAlarm, mMathHardnessLevel, mIsPerAlarmMathHardnessLevelDisabled);
 
@@ -1646,6 +1653,7 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
             final String accessibilityText = getString(R.string.alarm_alert_snooze_duration_message, snoozeText);
 
             finishWithActionMessage(R.string.alarm_alert_snoozed_text, snoozeText, accessibilityText, false);
+            com.best.deskclock.fork.snooze.SnoozeLimit.count(getPrefs(), currentInstance); // fork: snooze limit
 
             AppExecutors.getDiskIO().execute(() ->
                 AlarmStateManager.setSnoozeState(appContext, getPrefs(), currentInstance, false)
@@ -1721,7 +1729,8 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
      * <p>Useful to know the default behavior of the alarm.</p>
      */
     private boolean isSnoozeDisabledForAlarm() {
-        return mAlarm.snoozeDuration == ALARM_SNOOZE_DURATION_DISABLED;
+        return mAlarm.snoozeDuration == ALARM_SNOOZE_DURATION_DISABLED
+            || com.best.deskclock.fork.snooze.SnoozeLimit.isUsedUp(getPrefs(), mAlarmInstance); // fork: or no snoozes left
     }
 
     /**
@@ -1730,7 +1739,8 @@ public class AlarmActivity extends BaseActivity implements View.OnClickListener,
      * <p>Useful to know what the alarm should do when it sounds.</p>
      */
     private boolean isSnoozeDisabledForAlarmInstance() {
-        return mAlarmInstance.mSnoozeDuration == ALARM_SNOOZE_DURATION_DISABLED;
+        return mAlarmInstance.mSnoozeDuration == ALARM_SNOOZE_DURATION_DISABLED
+            || com.best.deskclock.fork.snooze.SnoozeLimit.isUsedUp(getPrefs(), mAlarmInstance); // fork: or no snoozes left
     }
 
     /**

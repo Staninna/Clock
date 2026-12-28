@@ -660,6 +660,7 @@ public final class AlarmStateManager extends BroadcastReceiver {
      */
     public static void setDismissState(@NonNull Context context, @NonNull SharedPreferences prefs, @NonNull AlarmInstance instance) {
         LogUtils.i("Setting dismissed state to instance " + instance.mId);
+        com.best.deskclock.fork.snooze.SnoozeLimit.forget(prefs, instance); // fork: snooze limit
         instance.mMissedAlarmCurrentCount = 0;
         instance.mAlarmState = AlarmInstance.DISMISSED_STATE;
         final ContentResolver contentResolver = context.getContentResolver();
@@ -1001,7 +1002,9 @@ public final class AlarmStateManager extends BroadcastReceiver {
             case AlarmInstance.SILENT_STATE -> setSilentState(context, prefs, instance);
             case AlarmInstance.NOTIFICATION_STATE -> setNotificationState(context, prefs, instance);
             case AlarmInstance.FIRED_STATE -> setFiredState(context, prefs, instance);
-            case AlarmInstance.SNOOZE_STATE -> setSnoozeState(context, prefs, instance, true);
+            case AlarmInstance.SNOOZE_STATE -> {
+                if (com.best.deskclock.fork.snooze.SnoozeLimit.take(context, prefs, instance)) setSnoozeState(context, prefs, instance, true); // fork: only while snoozes are left
+            }
             case AlarmInstance.MISSED_STATE -> setMissedState(context, prefs, instance);
             case AlarmInstance.PREDISMISSED_STATE -> setPreDismissState(context, prefs, instance, true);
             case AlarmInstance.DISMISSED_STATE -> deleteInstanceAndUpdateParent(context, prefs, instance, true);
