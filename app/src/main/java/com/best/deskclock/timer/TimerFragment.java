@@ -942,6 +942,7 @@ public final class TimerFragment extends DeskClockFragment implements RunnableFr
                 translationAnimatorSet.playTogether(translateCurrent, translateNew);
                 translationAnimatorSet.setDuration(AnimatorUtils.LONG_ANIMATION_DURATION);
                 translationAnimatorSet.setInterpolator(AnimatorUtils.INTERPOLATOR_FAST_OUT_SLOW_IN);
+                translationAnimatorSet.setInterpolator(com.best.deskclock.fork.theme.ForkExpressive.springInterpolator()); // fork: the keypad springs into view
 
                 final Animator fadeOutAnimator = ObjectAnimator.ofFloat(mCurrentView, ALPHA, 0f);
                 fadeOutAnimator.setDuration(AnimatorUtils.DEFAULT_ANIMATION_DURATION);

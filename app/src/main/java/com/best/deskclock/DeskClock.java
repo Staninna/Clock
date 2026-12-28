@@ -923,6 +923,7 @@ public class DeskClock extends BaseActivity implements FabContainer {
                 mBinding.deskClockBottomMenu.post(this::updateBottomNavTypeface);
             }
 
+            com.best.deskclock.fork.theme.TabMotion.bounce(mBinding.deskClockBottomMenu, item.getItemId()); // fork: icon and highlight bounce
             return mNavigationListener.onNavigationItemSelected(item);
         });
 

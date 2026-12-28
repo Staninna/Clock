@@ -505,10 +505,10 @@ public final class StopwatchFragment extends DeskClockFragment implements Runnab
      */
     private void updateFab(@NonNull ImageView fab) {
         if (getStopwatch().isRunning()) {
-            fab.setImageResource(R.drawable.ic_fab_pause);
+            com.best.deskclock.fork.theme.PlayPauseIcon.show(fab, true); // fork: play turns into pause
             fab.setContentDescription(getString(R.string.sw_pause_button));
         } else {
-            fab.setImageResource(R.drawable.ic_fab_play);
+            com.best.deskclock.fork.theme.PlayPauseIcon.show(fab, false); // fork: play turns into pause
             fab.setContentDescription(getString(getStopwatch().isPaused() ? R.string.sw_resume_button : R.string.sw_start_button));
         }
 
