@@ -348,6 +348,7 @@ public class AboutFragment extends BaseSettingsScreenFragment
                     version = version.replace(BuildConfig.VERSION_NAME, "nightly" + "-" + BuildConfig.COMMIT_NUMBER);
                 }
                 link = "https://github.com/BlackyHawky/Clock/releases/tag/" + version;
+                link = "https://github.com/Staninna/Clock/releases"; // fork: this app's own notes, the original's releases don't install over it
                 iconId = R.drawable.ic_about_update;
                 titleId = R.string.whats_new_title;
                 messageId = R.string.whats_new_dialog_message;
