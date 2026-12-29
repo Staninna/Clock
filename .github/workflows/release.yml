@@ -122,7 +122,8 @@ jobs:
             echo "::warning::SPOTIFY_CLIENT_ID is not set: the Spotify login will ask users for their own Client ID."
           fi
           chmod +x gradlew
-          ./gradlew --no-configuration-cache :app:assembleRelease
+          # A failing unit test stops the release.
+          ./gradlew --no-configuration-cache :app:testDebugUnitTest :app:assembleRelease
 
       - name: Remove signing config
         if: always()
