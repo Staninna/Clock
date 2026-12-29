@@ -469,7 +469,7 @@ public abstract class BaseDigitalAppWidgetProvider extends AppWidgetProvider {
             ? getSizerLayoutWithShadowId()
             : getSizerLayoutWithoutShadowId(), null);
 
-        int horizontalPadding = (int) dpToPx(isHorizontalPaddingApplied(prefs) ? 20 : 0, displayMetrics);
+        int horizontalPadding = (int) dpToPx(isHorizontalPaddingApplied(prefs) ? com.best.deskclock.fork.widget.WidgetLook.horizontalPaddingDp(this) : 0, displayMetrics); // fork: 16 dp to the edge as in the widgets next to it, upstream has 20 plus margins
         sizer.setPadding(horizontalPadding, 0, horizontalPadding, 0);
 
         configureSizerClock(sizer, prefs);
